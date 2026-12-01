@@ -15,6 +15,7 @@ import {
 	ensureDir,
 	ensureStateBranchIsStorageOnly,
 	ensureWorktreesDir,
+	forgetWorktreeHeldByAnotherClone,
 	getRelativeEventAttributesPath,
 	getRelativeEventIgnorePath,
 	getRelativeEventFilePath,
@@ -397,9 +398,20 @@ const placeStateBranchWorktree = async ({
 	// Compare physical paths: git reports realpaths while the expected root can
 	// be a symlinked spelling of the same directory (e.g. /tmp -> /private/tmp).
 	const expected = normalizeExistingPath(stateBranchRoot);
-	const existing = existingResult.value
+	let existing = existingResult.value
 		? normalizeExistingPath(existingResult.value)
 		: null;
+
+	// A folder deleted by hand and since recreated by another clone: its files
+	// are that clone's, so only our stale registration goes.
+	if (existing && existing !== expected) {
+		const forgotten = forgetWorktreeHeldByAnotherClone({
+			repoRoot,
+			worktreeRoot: existing,
+		});
+		if (isFail(forgotten)) return failed(forgotten.message);
+		if (forgotten.value) existing = null;
+	}
 
 	if (existing && existing === expected && fs.existsSync(existing)) {
 		return succeeded(

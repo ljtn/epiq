@@ -184,6 +184,33 @@ describe('two clones of one board on one machine', () => {
 		).toContain('01H00000000000000000000004');
 	});
 
+	it('leaves another clone the folder it recreated after ours was deleted by hand', async () => {
+		const {first, second, plain} = await twoClones();
+		await open(first, 'u1.alice.jsonl');
+		fs.rmSync(plain, {recursive: true, force: true});
+
+		expect(await open(second, 'u2.bob.jsonl')).toBe(plain);
+		const pending = writePending(
+			plain,
+			'u2.bob.jsonl',
+			'01H00000000000000000000005',
+		);
+
+		const firstRoot = await open(first, 'u1.alice.jsonl');
+		expect(firstRoot).not.toBe(plain);
+		expect(fs.readFileSync(pending, 'utf8')).toContain(
+			'01H00000000000000000000005',
+		);
+		expect(await open(second, 'u2.bob.jsonl')).toBe(plain);
+		expect(
+			await git(plain, [
+				'rev-parse',
+				'--path-format=absolute',
+				'--git-common-dir',
+			]),
+		).toBe(real(path.join(second, '.git')));
+	});
+
 	it('resolves a linked worktree of a clone to that clone’s state worktree', async () => {
 		const {first, second} = await twoClones();
 		await open(first, 'u1.alice.jsonl');

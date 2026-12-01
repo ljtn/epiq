@@ -87,10 +87,10 @@ export const gitCommonDir = (repoRoot: string): string | undefined => {
 	return gitDir ? commonDirOf(gitDir) : undefined;
 };
 
-// Worktree folders this clone has registered, from `<common>/worktrees/*/gitdir`.
-const registeredWorktrees = (commonDir: string): Set<string> => {
+// Worktree folders this clone has registered, each with its entry under `<common>/worktrees/`.
+const registeredWorktrees = (commonDir: string): Map<string, string> => {
 	const registry = path.join(commonDir, 'worktrees');
-	const roots = new Set<string>();
+	const roots = new Map<string, string>();
 	let names: string[] = [];
 	try {
 		names = fs.readdirSync(registry);
@@ -99,11 +99,10 @@ const registeredWorktrees = (commonDir: string): Set<string> => {
 	}
 	for (const name of names) {
 		try {
-			const dotGit = fs
-				.readFileSync(path.join(registry, name, 'gitdir'), 'utf8')
-				.trim();
+			const entry = path.join(registry, name);
+			const dotGit = fs.readFileSync(path.join(entry, 'gitdir'), 'utf8').trim();
 			const root = realpath(path.dirname(dotGit));
-			if (root) roots.add(root);
+			if (root) roots.set(root, entry);
 		} catch {
 			// An entry without a gitdir file is git's to prune.
 		}
@@ -136,11 +135,12 @@ export const stateBranchRootOfClone = ({
 
 	// Any suffix: a moved clone hashes differently from when it made its worktree.
 	const worktrees = realpath(getWorktreesRoot());
-	const own = [...registeredWorktrees(commonDir)]
+	const own = [...registeredWorktrees(commonDir).keys()]
 		.filter(
 			root =>
 				path.dirname(root) === worktrees &&
-				projectIdOfStateBranchRoot(root) === projectId,
+				projectIdOfStateBranchRoot(root) === projectId &&
+				!isOtherClonesWorktree(root, commonDir),
 		)
 		.sort((a, b) => a.length - b.length)[0];
 	if (own) return path.join(getWorktreesRoot(), path.basename(own));
@@ -150,6 +150,32 @@ export const stateBranchRootOfClone = ({
 	}
 	const hash = createHash('sha256').update(commonDir).digest('hex');
 	return `${plain}-${hash.slice(0, 12)}`;
+};
+
+/**
+ * Drops this clone's registration of a folder another clone now holds, as
+ * `git worktree prune` would were the folder gone. The folder is left alone.
+ */
+export const forgetWorktreeHeldByAnotherClone = ({
+	repoRoot,
+	worktreeRoot,
+}: {
+	repoRoot: string;
+	worktreeRoot: string;
+}): Result<boolean> => {
+	const commonDir = gitCommonDir(repoRoot);
+	const root = realpath(worktreeRoot);
+	if (!commonDir || !root || !isOtherClonesWorktree(root, commonDir)) {
+		return succeeded('Worktree is not held by another clone', false);
+	}
+	const entry = registeredWorktrees(commonDir).get(root);
+	if (!entry) return succeeded('No registration to drop', false);
+	try {
+		fs.rmSync(entry, {recursive: true, force: true});
+	} catch (error) {
+		return failed(error instanceof Error ? error.message : String(error));
+	}
+	return succeeded('Dropped a registration another clone holds', true);
 };
 
 const getEpiqRoot = (root: string): string => path.join(root, EPIQ_DIR_NAME);
