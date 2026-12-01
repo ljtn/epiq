@@ -15,11 +15,13 @@ import {
 	ensureDir,
 	ensureStateBranchIsStorageOnly,
 	ensureWorktreesDir,
+	forgetWorktreeHeldByAnotherClone,
 	getRelativeEventAttributesPath,
 	getRelativeEventIgnorePath,
 	getRelativeEventFilePath,
 	getRelativeMediaDirPath,
 	getWorktreesRoot,
+	projectIdOfStateBranchRoot,
 	removePath,
 } from './git-storage.js';
 import {
@@ -363,12 +365,18 @@ export const ensureStateBranchWorktree = async ({
 	return placed;
 };
 
-// Same global dir, different last segment: two project ids for one branch.
-const isProjectIdDrift = (existing: string, expected: string): boolean => {
+// Same global dir, different project id in the folder name: two ids for one branch.
+export const isProjectIdDrift = (
+	existing: string,
+	expected: string,
+): boolean => {
 	const worktrees = normalizeExistingPath(getWorktreesRoot());
 
 	return (
-		path.dirname(existing) === worktrees && path.dirname(expected) === worktrees
+		path.dirname(existing) === worktrees &&
+		path.dirname(expected) === worktrees &&
+		projectIdOfStateBranchRoot(existing) !==
+			projectIdOfStateBranchRoot(expected)
 	);
 };
 
@@ -390,9 +398,20 @@ const placeStateBranchWorktree = async ({
 	// Compare physical paths: git reports realpaths while the expected root can
 	// be a symlinked spelling of the same directory (e.g. /tmp -> /private/tmp).
 	const expected = normalizeExistingPath(stateBranchRoot);
-	const existing = existingResult.value
+	let existing = existingResult.value
 		? normalizeExistingPath(existingResult.value)
 		: null;
+
+	// A folder deleted by hand and since recreated by another clone: its files
+	// are that clone's, so only our stale registration goes.
+	if (existing && existing !== expected) {
+		const forgotten = forgetWorktreeHeldByAnotherClone({
+			repoRoot,
+			worktreeRoot: existing,
+		});
+		if (isFail(forgotten)) return failed(forgotten.message);
+		if (forgotten.value) existing = null;
+	}
 
 	if (existing && existing === expected && fs.existsSync(existing)) {
 		return succeeded(
@@ -408,9 +427,11 @@ const placeStateBranchWorktree = async ({
 	) {
 		return failed(
 			[
-				`The state branch ${stateBranchName} is checked out under project ${path.basename(
+				`The state branch ${stateBranchName} is checked out under project ${projectIdOfStateBranchRoot(
 					existing,
-				)}, but this checkout names project ${path.basename(expected)}.`,
+				)}, but this checkout names project ${projectIdOfStateBranchRoot(
+					expected,
+				)}.`,
 				'',
 				'Two ids for one branch means a checkout minted a second identity for',
 				'a board that already existed. Nothing on the board is lost by it, but',
@@ -420,7 +441,7 @@ const placeStateBranchWorktree = async ({
 		);
 	}
 
-	if (existing && existing !== expected) {
+	if (existing && existing !== expected && fs.existsSync(existing)) {
 		// `worktreeRemove` forces, and the old worktree may hold another process's
 		// unsynced events, so a dirty one is refused.
 		const dirtyResult = await hasUncommittedChanges(existing);

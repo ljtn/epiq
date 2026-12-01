@@ -111,7 +111,7 @@ On a machine with no display, or with `--no-open`, it serves without opening a b
 > Initialization creates:
 >
 > - Project definition in `./.epiq/project.json`
-> - Authoritative Git state at `~/.epiq-global/worktrees/<id>`
+> - Authoritative Git state at `~/.epiq-global/worktrees/<id>`, one per clone: a second clone of the board gets `<id>-<hash>`
 > - Updates your `.gitignore` to ignore local-only `.epiq/events/` and `.epiq/log/`
 >   Epiq manages a dedicated Git state branch and worktree automatically as the source of truth for synchronization.
 > - A local debug log at `.epiq/log/epiq.log` — check it first if sync, boot, or a Git operation is misbehaving.
