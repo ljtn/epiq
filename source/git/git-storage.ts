@@ -36,7 +36,7 @@ export const getStateBranchRoot = ({
 
 	return succeeded(
 		'Resolved state branch root',
-		resolveStateBranchRoot({repoRoot, projectId: projectIdResult.value}),
+		stateBranchRootOfClone({repoRoot, projectId: projectIdResult.value}),
 	);
 };
 
@@ -123,7 +123,7 @@ const isOtherClonesWorktree = (folder: string, commonDir: string): boolean => {
  * One state worktree per clone: the clone's own if it has one, else
  * `<projectId>` unless another clone holds it, else `<projectId>-<hash of the clone>`.
  */
-export const resolveStateBranchRoot = ({
+export const stateBranchRootOfClone = ({
 	repoRoot,
 	projectId,
 }: {
@@ -134,19 +134,22 @@ export const resolveStateBranchRoot = ({
 	const commonDir = gitCommonDir(repoRoot);
 	if (!commonDir) return plain;
 
+	// Any suffix: a moved clone hashes differently from when it made its worktree.
+	const worktrees = realpath(getWorktreesRoot());
+	const own = [...registeredWorktrees(commonDir)]
+		.filter(
+			root =>
+				path.dirname(root) === worktrees &&
+				projectIdOfStateBranchRoot(root) === projectId,
+		)
+		.sort((a, b) => a.length - b.length)[0];
+	if (own) return path.join(getWorktreesRoot(), path.basename(own));
+
+	if (!(fs.existsSync(plain) && isOtherClonesWorktree(plain, commonDir))) {
+		return plain;
+	}
 	const hash = createHash('sha256').update(commonDir).digest('hex');
-	const suffixed = `${plain}-${hash.slice(0, 12)}`;
-
-	const registered = registeredWorktrees(commonDir);
-	const own = [plain, suffixed].find(candidate => {
-		const real = realpath(candidate);
-		return real !== undefined && registered.has(real);
-	});
-	if (own) return own;
-
-	return fs.existsSync(plain) && isOtherClonesWorktree(plain, commonDir)
-		? suffixed
-		: plain;
+	return `${plain}-${hash.slice(0, 12)}`;
 };
 
 const getEpiqRoot = (root: string): string => path.join(root, EPIQ_DIR_NAME);

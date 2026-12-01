@@ -159,6 +159,31 @@ describe('two clones of one board on one machine', () => {
 		);
 	});
 
+	it('keeps a moved second clone at its suffixed worktree, with its pending events', async () => {
+		const {first, second} = await twoClones();
+		await open(first, 'u1.alice.jsonl');
+		const secondRoot = await open(second, 'u2.bob.jsonl');
+		const pending = writePending(
+			secondRoot,
+			'u2.bob.jsonl',
+			'01H00000000000000000000004',
+		);
+
+		const moved = path.join(makeTempDir(), 'moved');
+		fs.renameSync(second, moved);
+		await git(moved, ['worktree', 'repair']);
+
+		expect(await open(moved, 'u2.bob.jsonl')).toBe(secondRoot);
+		expect(
+			fs.existsSync(pending)
+				? fs.readFileSync(pending, 'utf8')
+				: fs.readFileSync(
+						getEventsFile({root: secondRoot, fileName: 'u2.bob.jsonl'}),
+						'utf8',
+				  ),
+		).toContain('01H00000000000000000000004');
+	});
+
 	it('resolves a linked worktree of a clone to that clone’s state worktree', async () => {
 		const {first, second} = await twoClones();
 		await open(first, 'u1.alice.jsonl');

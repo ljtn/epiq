@@ -7,7 +7,7 @@ import {
 	ensureWorktreesDir,
 	getRepoRootDir,
 	getWorktreesRoot,
-	resolveStateBranchRoot,
+	stateBranchRootOfClone,
 } from '../../git/git-storage.js';
 import {
 	commitAndGetSha,
@@ -211,7 +211,7 @@ export const initProject = async ({
 		await undoInit({
 			repoRoot,
 			stateBranch,
-			stateBranchRoot: resolveStateBranchRoot({
+			stateBranchRoot: stateBranchRootOfClone({
 				repoRoot,
 				projectId: projectFileContents.projectId,
 			}),
@@ -276,7 +276,7 @@ const writeNewBoard = async ({
 	}
 
 	// 8. ensure worktree for state branch exists
-	const stateBranchRoot = resolveStateBranchRoot({
+	const stateBranchRoot = stateBranchRootOfClone({
 		repoRoot,
 		projectId: projectFileContents.projectId,
 	});
@@ -623,7 +623,7 @@ const adoptProject = async ({
 		return failAt(7, ensureWorktreesDirResult.message);
 	}
 
-	const stateBranchRoot = resolveStateBranchRoot({
+	const stateBranchRoot = stateBranchRootOfClone({
 		repoRoot,
 		projectId: project.projectId,
 	});
