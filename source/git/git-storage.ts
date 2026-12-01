@@ -1,3 +1,4 @@
+import {createHash} from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import {readProjectId} from '../lib/project-setup/project-setup.js';
@@ -35,8 +36,117 @@ export const getStateBranchRoot = ({
 
 	return succeeded(
 		'Resolved state branch root',
-		path.join(getWorktreesRoot(), projectIdResult.value),
+		resolveStateBranchRoot({repoRoot, projectId: projectIdResult.value}),
 	);
+};
+
+const CLONE_SUFFIX = /-[0-9a-f]{12}$/;
+
+/** The project id a state worktree's folder is named after. */
+export const projectIdOfStateBranchRoot = (stateBranchRoot: string): string =>
+	path.basename(stateBranchRoot).replace(CLONE_SUFFIX, '');
+
+const realpath = (p: string): string | undefined => {
+	try {
+		return fs.realpathSync.native(p);
+	} catch {
+		return undefined;
+	}
+};
+
+const readGitdirFile = (dotGit: string): string | undefined => {
+	try {
+		const match = /^gitdir: (.+)$/m.exec(fs.readFileSync(dotGit, 'utf8'));
+		return match
+			? path.resolve(path.dirname(dotGit), match[1]!.trim())
+			: undefined;
+	} catch {
+		return undefined;
+	}
+};
+
+// A linked worktree's git dir names the shared one in its `commondir`.
+const commonDirOf = (gitDir: string): string | undefined => {
+	try {
+		const common = fs.readFileSync(path.join(gitDir, 'commondir'), 'utf8');
+		return realpath(path.resolve(gitDir, common.trim()));
+	} catch {
+		return realpath(gitDir);
+	}
+};
+
+/** The clone's shared git dir, read from files: the same for all its linked worktrees. */
+export const gitCommonDir = (repoRoot: string): string | undefined => {
+	const dotGit = path.join(repoRoot, '.git');
+	try {
+		if (fs.statSync(dotGit).isDirectory()) return realpath(dotGit);
+	} catch {
+		return undefined;
+	}
+	const gitDir = readGitdirFile(dotGit);
+	return gitDir ? commonDirOf(gitDir) : undefined;
+};
+
+// Worktree folders this clone has registered, from `<common>/worktrees/*/gitdir`.
+const registeredWorktrees = (commonDir: string): Set<string> => {
+	const registry = path.join(commonDir, 'worktrees');
+	const roots = new Set<string>();
+	let names: string[] = [];
+	try {
+		names = fs.readdirSync(registry);
+	} catch {
+		return roots;
+	}
+	for (const name of names) {
+		try {
+			const dotGit = fs
+				.readFileSync(path.join(registry, name, 'gitdir'), 'utf8')
+				.trim();
+			const root = realpath(path.dirname(dotGit));
+			if (root) roots.add(root);
+		} catch {
+			// An entry without a gitdir file is git's to prune.
+		}
+	}
+	return roots;
+};
+
+// Another clone's live worktree: its `.git` names a git dir that still exists, outside ours.
+const isOtherClonesWorktree = (folder: string, commonDir: string): boolean => {
+	const gitDir = readGitdirFile(path.join(folder, '.git'));
+	if (!gitDir || !fs.existsSync(gitDir)) return false;
+	const owner = commonDirOf(gitDir);
+	return owner !== undefined && owner !== commonDir;
+};
+
+/**
+ * One state worktree per clone: the clone's own if it has one, else
+ * `<projectId>` unless another clone holds it, else `<projectId>-<hash of the clone>`.
+ */
+export const resolveStateBranchRoot = ({
+	repoRoot,
+	projectId,
+}: {
+	repoRoot: string;
+	projectId: string;
+}): string => {
+	const plain = path.join(getWorktreesRoot(), projectId);
+	const commonDir = gitCommonDir(repoRoot);
+	if (!commonDir) return plain;
+
+	const hash = createHash('sha256').update(commonDir).digest('hex');
+	const suffixed = `${plain}-${hash.slice(0, 12)}`;
+
+	const registered = registeredWorktrees(commonDir);
+	const own = [plain, suffixed].find(candidate => {
+		const real = realpath(candidate);
+		return real !== undefined && registered.has(real);
+	});
+	if (own) return own;
+
+	return fs.existsSync(plain) && isOtherClonesWorktree(plain, commonDir)
+		? suffixed
+		: plain;
 };
 
 const getEpiqRoot = (root: string): string => path.join(root, EPIQ_DIR_NAME);
