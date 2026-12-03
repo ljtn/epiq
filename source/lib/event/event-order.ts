@@ -22,6 +22,36 @@ export const compareEvents = (
 };
 
 /**
+ * What makes two copies of one id the same event: everything but `userName`,
+ * which older file names supply and a pending copy may lack.
+ */
+export const variantKey = (entry: ReconstructedEvent): string =>
+	JSON.stringify({...entry, userName: undefined});
+
+// Ids carried by more than one distinct line, from the indexes of their copies.
+const conflictingIds = (
+	events: ReconstructedEvent[],
+	copies: number[],
+): string[] => {
+	if (copies.length === 0) return [];
+
+	const collided = new Set(copies.map(index => events[index]!.id[0]));
+	const variants = new Map<string, Set<string>>();
+	for (const entry of events) {
+		const id = entry.id[0];
+		if (!collided.has(id)) continue;
+		const keys = variants.get(id) ?? new Set();
+		keys.add(variantKey(entry));
+		variants.set(id, keys);
+	}
+
+	return [...variants]
+		.filter(([, keys]) => keys.size > 1)
+		.map(([id]) => id)
+		.sort();
+};
+
+/**
  * The causal order: a forest by `refId`, siblings by id, walked depth-first.
  * `genesis` names the only action allowed to be a root.
  */
@@ -164,6 +194,8 @@ export const sortEventsIndexed = (
 	ids: Map<string, number>;
 	waiting: Set<string>;
 	spine: ReconstructedEvent[] | null;
+	// Ids whose copies differ; the sort places one of them, by id then content.
+	conflicts: string[];
 } => {
 	const events = reconstructedEvents;
 	const count = events.length;
@@ -171,13 +203,14 @@ export const sortEventsIndexed = (
 	// Ids as numbers, one per distinct id: a duplicate shares its number.
 	const idNumbers = new Map<string, number>();
 	const idOf = new Int32Array(count);
+	const copies: number[] = [];
 	for (let index = 0; index < count; index++) {
 		const eventId = events[index]!.id[0];
 		let number = idNumbers.get(eventId);
 		if (number === undefined) {
 			number = idNumbers.size;
 			idNumbers.set(eventId, number);
-		}
+		} else copies.push(index);
 		idOf[index] = number;
 	}
 
@@ -292,6 +325,7 @@ export const sortEventsIndexed = (
 			remaining.length > 0 ? -1 : tail,
 			tailPhase,
 		),
+		conflicts: conflictingIds(events, copies),
 	};
 };
 
