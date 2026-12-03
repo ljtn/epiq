@@ -878,7 +878,7 @@ export const createMcpServer = () => {
 		'epiq_event_provenance',
 		{
 			description:
-				'For a consumer that trusts only some changes. Per event line committed in since..ref: `event` (id@variant), its actor (from the log file, unauthenticated), action, the nodes it names, and the commits that first carried it. Returns ref as a full sha and `clone`, where `git -C <clone> verify-commit <sha>` checks a commit; trust a line only when its carrier is signed by its actor. Without since it walks all history, slow on a large board: store answers and pass the last ref as since. Fails if since is not an ancestor of ref.',
+				'For a consumer that trusts only some changes. Per event line committed in since..ref: `event` (id@variant), its actor (from the log file, unauthenticated), action, the nodes it names, and the commits that first carried it. Returns ref as a full sha and `clone`, where `git -C <clone> verify-commit <sha>` checks a commit; trust a line only when its carrier is signed by its actor. Without since it walks all history, slow on a large board: store answers and pass the last ref as since. Fails if since is not an ancestor of ref, or if the clone is shallow past since.',
 			inputSchema: z.object({
 				repoRoot: z.string().optional(),
 				ref: z.string().min(1).max(256),
@@ -892,7 +892,7 @@ export const createMcpServer = () => {
 		'epiq_ticket_replay',
 		{
 			description:
-				"Tickets' state at a commit (ref: a full sha, from epiq_event_provenance) when only chosen events apply: every event in actorIds' logs, plus include, minus exclude (id or id@variant); genesis always. None of the three: every committed event. Per ticket: lane, board, title, description, tags, and placedBy (the last applied event that changed its lane), or missing when not on the replayed board. Anyone can append to any actor's log, so exclude every variant there not carried by a commit its actor signed, or forged lines apply. `selected` (count and sha1 of the sorted id@variant keys chosen) lets you check the selection against your own.",
+				"Tickets' state at a commit (ref: a full sha, from epiq_event_provenance) when only chosen events apply: every event in actorIds' logs, plus include, minus exclude (full event ids, or id@variant, never refs); genesis always. None of the three: every committed event. Per ticket: lane, board, title, description, tags, and placedBy (the last applied event that changed its lane), or missing when not on the replayed board. Anyone can append to any actor's log, so exclude every variant there not carried by a commit its actor signed, or forged lines apply. `selected` (count and sha1 of the sorted id@variant keys chosen) lets you check the selection against your own.",
 			inputSchema: z.object({
 				repoRoot: z.string().optional(),
 				ref: z.string().length(40),

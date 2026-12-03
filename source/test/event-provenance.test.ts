@@ -7,10 +7,12 @@ import {isFail, type Result} from '../lib/model/result-types.js';
 import {variantIdOf} from '../lib/provenance/committed-log.js';
 import {
 	eventProvenance,
+	SHALLOW_HISTORY,
 	SINCE_NOT_ANCESTOR,
 	type EventCarry,
 } from '../lib/provenance/event-provenance.js';
 import {
+	replayChildSpawns,
 	replayInChild,
 	setReplayChildArgs,
 	stopReplayChild,
@@ -193,6 +195,28 @@ describe('event provenance', () => {
 		expect(carriesOf(carries, created)[0]!.commits).toEqual([side]);
 	});
 
+	it('refuses a shallow clone, whose cut-off commit would carry every line', async () => {
+		append(HUMAN, genesis);
+		commit('genesis');
+		append(HUMAN, board);
+		commit('board');
+		const shallow = fs.mkdtempSync(path.join(os.tmpdir(), 'epiq-shallow-'));
+		try {
+			execFileSync('git', [
+				'clone',
+				'-q',
+				'--depth',
+				'1',
+				`file://${root}`,
+				shallow,
+			]);
+			const refused = await eventProvenance(shallow, {ref: 'HEAD'});
+			expect(isFail(refused) && refused.message).toBe(SHALLOW_HISTORY);
+		} finally {
+			fs.rmSync(shallow, {recursive: true, force: true});
+		}
+	});
+
 	it('lists every first carrier of a line dropped and restored', async () => {
 		append(HUMAN, genesis, board);
 		const first = commit('both');
@@ -347,6 +371,25 @@ describe('ticket replay', () => {
 
 describe('replay process', () => {
 	afterEach(() => stopReplayChild());
+
+	it('starts one child for two first calls at once', async () => {
+		append(HUMAN, genesis, board, todo, ready);
+		const ref = commit('board');
+		setReplayChildArgs(async () => [
+			'--import',
+			'tsx',
+			path.join(import.meta.dirname, 'helpers', 'replay-child.ts'),
+		]);
+
+		const before = replayChildSpawns();
+		const answers = await Promise.all([
+			replayInChild(root, {ref, tickets: [TICKET]}),
+			replayInChild(root, {ref, tickets: [TICKET], actors: [HUMAN]}),
+		]);
+
+		expect(answers.map(answer => isFail(answer))).toEqual([false, false]);
+		expect(replayChildSpawns() - before).toBe(1);
+	});
 
 	it('answers from a child process, leaving this process state alone', async () => {
 		append(HUMAN, genesis, board, todo, ready);
