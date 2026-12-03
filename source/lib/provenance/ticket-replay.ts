@@ -175,7 +175,8 @@ const LANE_ACTIONS = new Set([
 	'reopen.issue',
 ]);
 
-// The last applied event naming this ticket that changed its lane.
+// The last applied event naming this ticket that changed its lane. Read from
+// the replayed log, so a replay started from a snapshot would need it kept.
 const placingEvent = (ticketId: string): string | null => {
 	const {nodes, eventLog} = getState();
 	let lane: string | null = null;
