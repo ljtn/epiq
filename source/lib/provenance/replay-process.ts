@@ -37,39 +37,69 @@ export const setReplayChildArgs = (args: () => Promise<string[]>): void => {
 	command = args;
 };
 
-let child: ChildProcess | null = null;
-let nextId = 0;
-const pending = new Map<number, (reply: Result<ReplayAnswer>) => void>();
+// A child holds a whole board: it is retired once no pass has used it for this
+// long, and the next call starts another.
+const IDLE_MS = 10 * 60_000;
 
-const failAll = (message: string) => {
-	for (const settle of pending.values()) settle(failed(message));
-	pending.clear();
+type Child = {
+	process: ChildProcess;
+	pending: Map<number, (reply: Result<ReplayAnswer>) => void>;
+	idle: NodeJS.Timeout | null;
 };
 
-const replayChild = async (): Promise<ChildProcess> => {
-	if (child) return child;
+// The spawn itself, so two first calls at once share one child.
+let child: Promise<Child> | null = null;
+let nextId = 0;
+let spawns = 0;
 
-	const started = spawn(process.execPath, await (command ?? thisProgram)(), {
-		env: {...process.env, [CHILD_FLAG]: '1'},
-		stdio: ['ignore', 'ignore', 'inherit', 'ipc'],
+/** How many children this process has started, for the tests. */
+export const replayChildSpawns = (): number => spawns;
+
+const retire = (running: Child, message: string) => {
+	if (running.idle) clearTimeout(running.idle);
+	for (const settle of running.pending.values()) settle(failed(message));
+	running.pending.clear();
+};
+
+const startChild = async (): Promise<Child> => {
+	const args = await (command ?? thisProgram)();
+	spawns++;
+	const started: Child = {
+		process: spawn(process.execPath, args, {
+			env: {...process.env, [CHILD_FLAG]: '1'},
+			stdio: ['ignore', 'ignore', 'inherit', 'ipc'],
+		}),
+		pending: new Map(),
+		idle: null,
+	};
+	const forget = (message: string) => {
+		if (current === started) child = null;
+		retire(started, message);
+	};
+	let current: Child | null = started;
+	const {process: proc} = started;
+
+	proc.on('message', ({id, answer}: Reply) => {
+		started.pending.get(id)?.(answer);
+		started.pending.delete(id);
+		if (started.pending.size > 0) return;
+		proc.channel?.unref();
+		started.idle = setTimeout(() => {
+			current = null;
+			child = null;
+			proc.kill();
+		}, IDLE_MS);
+		started.idle.unref();
 	});
-	started.on('message', ({id, answer}: Reply) => {
-		pending.get(id)?.(answer);
-		pending.delete(id);
-		if (pending.size === 0) started.channel?.unref();
-	});
-	started.on('exit', code => {
-		if (child === started) child = null;
-		failAll(`The replay process exited (${code ?? 'signal'})`);
-	});
-	started.on('error', error => {
-		if (child === started) child = null;
-		failAll(`The replay process failed: ${error.message}`);
-	});
+	proc.on('exit', code =>
+		forget(`The replay process exited (${code ?? 'signal'})`),
+	);
+	proc.on('error', error =>
+		forget(`The replay process failed: ${error.message}`),
+	);
 	// Never what keeps this process alive: only a request in flight does.
-	started.unref();
-	started.channel?.unref();
-	child = started;
+	proc.unref();
+	proc.channel?.unref();
 	return started;
 };
 
@@ -77,17 +107,24 @@ export const replayInChild = async (
 	root: string,
 	input: ReplayInput,
 ): Promise<Result<ReplayAnswer>> => {
-	const running = await replayChild();
+	child ??= startChild();
+	const running = await child;
 	const id = ++nextId;
+	if (running.idle) clearTimeout(running.idle);
+	running.idle = null;
 
 	return new Promise(resolve => {
-		pending.set(id, resolve);
-		running.channel?.ref();
-		running.send({id, root, input} satisfies Request);
+		running.pending.set(id, resolve);
+		running.process.channel?.ref();
+		running.process.send({id, root, input} satisfies Request);
 	});
 };
 
-export const stopReplayChild = (): void => {
-	child?.kill();
+export const stopReplayChild = async (): Promise<void> => {
+	const running = await child;
 	child = null;
+	if (running) {
+		retire(running, 'The replay process was stopped');
+		running.process.kill();
+	}
 };
