@@ -892,7 +892,7 @@ export const createMcpServer = () => {
 		'epiq_ticket_replay',
 		{
 			description:
-				"Tickets' state at a commit (ref: a full sha, from epiq_event_provenance) when only chosen events apply: every event in actorIds' logs, plus include, minus exclude (id or id@variant); genesis always. None of the three: every committed event. Per ticket: lane, board, title, description, tags, and placedBy (the last applied event that changed its lane). Anyone can append to any actor's log, so exclude every variant there not carried by a commit its actor signed, or forged lines apply. `selected` (count and sha1 of the sorted id@variant keys chosen) lets you check the selection against your own.",
+				"Tickets' state at a commit (ref: a full sha, from epiq_event_provenance) when only chosen events apply: every event in actorIds' logs, plus include, minus exclude (id or id@variant); genesis always. None of the three: every committed event. Per ticket: lane, board, title, description, tags, and placedBy (the last applied event that changed its lane), or missing when not on the replayed board. Anyone can append to any actor's log, so exclude every variant there not carried by a commit its actor signed, or forged lines apply. `selected` (count and sha1 of the sorted id@variant keys chosen) lets you check the selection against your own.",
 			inputSchema: z.object({
 				repoRoot: z.string().optional(),
 				ref: z.string().length(40),
