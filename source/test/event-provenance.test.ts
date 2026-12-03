@@ -247,7 +247,6 @@ describe('ticket replay', () => {
 
 	it('replays every committed event without a subset', async () => {
 		expect(await replay()).toMatchObject({
-			present: true,
 			title: 'Do it',
 			lane: {id: READY, title: 'Ready'},
 			board: {id: BOARD, title: 'B'},
@@ -256,7 +255,7 @@ describe('ticket replay', () => {
 	});
 
 	it('applies only the chosen events, in the full order', async () => {
-		expect((await replay({actors: [HUMAN]})).present).toBe(false);
+		expect((await replay({actors: [HUMAN]})).missing).toBe(true);
 
 		const trusted = await replay({
 			actors: [HUMAN],
