@@ -45,4 +45,4 @@ The battle for our agents' minds is on.
 
 ---
 
-If this planted a seed, drop a comment below. I'd love to hear what grows.
+If this planted a seed, drop a comment below.
