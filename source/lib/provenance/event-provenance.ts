@@ -1,8 +1,13 @@
 // Which commits first carried each event line: in the commit, and in none of
 // its parents. Read from git history alone, keeping nothing between calls.
 
+import fs from 'node:fs';
 import path from 'node:path';
-import {isGitTimeout} from '../../git/git-utils.js';
+import {
+	execGitAllowFail,
+	isGitTimeout,
+	isOutputOverflow,
+} from '../../git/git-utils.js';
 import {variantKey} from '../event/event-order.js';
 import {
 	ENVELOPE_KEYS,
@@ -36,6 +41,8 @@ export type EventProvenance = {
 };
 
 export const SINCE_NOT_ANCESTOR = 'since is not an ancestor of ref';
+export const SHALLOW_HISTORY =
+	'history is shallow here: a cut-off commit would pass for the first carrier of every line before it';
 
 const COMMITS_PER_LOG = 500;
 
@@ -164,34 +171,80 @@ const addedVariants = (
 	return added;
 };
 
+const logBatch = async (
+	root: string,
+	batch: Commit[],
+	onCommit: (sha: string, files: Map<string, FileDiff>) => void,
+): Promise<Result<true>> => {
+	const logged = await gitIn(
+		root,
+		[
+			...QUOTE_OFF,
+			'log',
+			'--stdin',
+			'--no-walk=unsorted',
+			'--format=%x01%H',
+			...DIFF_ARGS,
+			'--',
+			EVENTS_PATH,
+		],
+		batch.map(({sha}) => sha).join('\n') + '\n',
+	);
+	// Past the output cap: halve the batch, as one huge commit may fill it.
+	if (isFail(logged)) {
+		if (!isOutputOverflow(logged.message) || batch.length === 1) {
+			return failed(logged.message);
+		}
+		const half = Math.ceil(batch.length / 2);
+		const first = await logBatch(root, batch.slice(0, half), onCommit);
+		return isFail(first) ? first : logBatch(root, batch.slice(half), onCommit);
+	}
+	parseDiff(logged.value.stdout, (sha, files) => {
+		if (sha) onCommit(sha, files);
+	});
+	return succeeded('Diffed batch', true);
+};
+
 const diffCommits = async (
 	root: string,
 	commits: Commit[],
 	onCommit: (sha: string, files: Map<string, FileDiff>) => void,
 ): Promise<Result<true>> => {
 	for (let at = 0; at < commits.length; at += COMMITS_PER_LOG) {
-		const batch = commits.slice(at, at + COMMITS_PER_LOG);
-		const logged = await gitIn(
+		const done = await logBatch(
 			root,
-			[
-				...QUOTE_OFF,
-				'log',
-				'--stdin',
-				'--no-walk=unsorted',
-				'--format=%x01%H',
-				...DIFF_ARGS,
-				'--',
-				EVENTS_PATH,
-			],
-			batch.map(({sha}) => sha).join('\n') + '\n',
+			commits.slice(at, at + COMMITS_PER_LOG),
+			onCommit,
 		);
-		if (isFail(logged)) return failed(logged.message);
-		parseDiff(logged.value.stdout, (sha, files) => {
-			if (sha) onCommit(sha, files);
-		});
+		if (isFail(done)) return done;
 	}
 
 	return succeeded('Diffed commits', true);
+};
+
+// Commits whose parents a shallow clone cut off: never a first carrier.
+const cutOffCommits = async (root: string): Promise<Result<Set<string>>> => {
+	const shallow = await gitIn(root, ['rev-parse', '--is-shallow-repository']);
+	if (isFail(shallow)) return shallow;
+	if (shallow.value.stdout.trim() !== 'true') {
+		return succeeded('Not shallow', new Set());
+	}
+
+	const file = await gitIn(root, ['rev-parse', '--git-path', 'shallow']);
+	if (isFail(file)) return file;
+	try {
+		const listed = fs.readFileSync(
+			path.resolve(root, file.value.stdout.trim()),
+			'utf8',
+		);
+		return succeeded('Read shallow file', new Set(listed.split(/\s+/)));
+	} catch (error) {
+		return failed(
+			`Unable to read the shallow file: ${
+				error instanceof Error ? error.message : String(error)
+			}`,
+		);
+	}
 };
 
 const diffAgainst = async (
@@ -280,17 +333,25 @@ export const eventProvenance = async (
 		const resolved = await resolveCommit(root, input.since);
 		if (isFail(resolved)) return resolved;
 		since = resolved.value;
-		const ancestor = await gitIn(root, [
-			'merge-base',
-			'--is-ancestor',
-			since,
-			ref.value,
-		]);
-		if (isFail(ancestor)) return failed(SINCE_NOT_ANCESTOR);
+		// Only exit 1 means "not an ancestor": anything else is its own failure.
+		const ancestor = await execGitAllowFail({
+			args: ['merge-base', '--is-ancestor', since, ref.value],
+			cwd: root,
+		});
+		if (ancestor.exitCode === 1) return failed(SINCE_NOT_ANCESTOR);
+		if (ancestor.exitCode !== 0) {
+			return failed(ancestor.stderr.trim() || 'git merge-base failed');
+		}
 	}
 
 	const listed = await listCommits(root, ref.value, since);
 	if (isFail(listed)) return listed;
+
+	const cutOff = await cutOffCommits(root);
+	if (isFail(cutOff)) return cutOff;
+	if (listed.value.some(({sha}) => cutOff.value.has(sha))) {
+		return failed(SHALLOW_HISTORY);
+	}
 
 	const carried = new Map<
 		string,
