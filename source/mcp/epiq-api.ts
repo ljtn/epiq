@@ -82,4 +82,6 @@ export {
 	disconnectRepo,
 	syncThenFetchRepos,
 } from './api/repos.js';
+
+export {replayTicketState, traceEventProvenance} from './api/provenance.js';
 export {getBoardOverview} from './api/board-overview.js';

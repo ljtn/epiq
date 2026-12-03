@@ -380,3 +380,17 @@ export const parsePersistedEventsFile = (
 
 	return succeeded('Parsed persisted events file', [...entries]);
 };
+
+/** The events in one actor file's text, read from somewhere other than disk. */
+export const parseEventText = (
+	text: string,
+	fileName: string,
+): Result<ReconstructedEvent[]> => {
+	const actor = parseEventFileActor(fileName);
+	if (isFail(actor)) return failed(actor.message);
+
+	return succeeded(
+		'Parsed event text',
+		parseLines(text, fileName, 0, actor.value).entries.map(({entry}) => entry),
+	);
+};
