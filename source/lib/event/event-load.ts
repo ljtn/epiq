@@ -142,6 +142,20 @@ const addedSince = (
 	return added;
 };
 
+// Once per distinct set, as a fresh sort repeats on every sync that is no append.
+let reportedConflicts = '';
+const reportConflicts = (ids: string[]): void => {
+	const key = ids.join(',');
+	if (key === reportedConflicts) return;
+	reportedConflicts = key;
+	if (ids.length === 0) return;
+	logger.error(
+		`Event ids logged with differing content, each resolved to one copy: ${ids.join(
+			', ',
+		)}`,
+	);
+};
+
 export const createLoader = <M extends EventMap>(catalog: EventCatalog<M>) => {
 	const knownActions: ReadonlySet<string> = new Set(catalog.actions);
 
@@ -399,6 +413,7 @@ export const createLoader = <M extends EventMap>(catalog: EventCatalog<M>) => {
 		} else {
 			const fresh = sortEventsIndexed(entries, catalog.genesis);
 			sorted = fresh.sorted;
+			reportConflicts(fresh.conflicts);
 			if (isSettledSignature(signature)) {
 				sortedCache = {
 					root: eventsRoot,
