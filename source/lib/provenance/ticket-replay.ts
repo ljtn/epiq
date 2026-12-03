@@ -29,7 +29,8 @@ export type ReplayInput = {
 
 export type ReplayedTicket = {
 	id: string;
-	present: boolean;
+	// Not on the replayed board, as when its creation is left out.
+	missing?: boolean;
 	deleted?: boolean;
 	closed?: boolean;
 	title?: string;
@@ -195,7 +196,7 @@ const project = (ticketId: string): ReplayedTicket => {
 	const {nodes} = getState();
 	const ticket = nodes[ticketId];
 	if (!ticket || ticket.context !== 'TICKET') {
-		return {id: ticketId, present: false};
+		return {id: ticketId, missing: true};
 	}
 
 	const lane = ticket.parentNodeId ? nodes[ticket.parentNodeId] : undefined;
@@ -205,7 +206,6 @@ const project = (ticketId: string): ReplayedTicket => {
 
 	return {
 		id: ticketId,
-		present: true,
 		...(ticket.isDeleted ? {deleted: true} : {}),
 		...(lane?.id === CLOSED_SWIMLANE_ID ? {closed: true} : {}),
 		title: ticket.title,
