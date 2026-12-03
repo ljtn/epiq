@@ -30,7 +30,7 @@ For instance, the team issue tracker that your POs and external stakeholders and
 
 Tickets on an agent board are similar to executables with root access. And while no one would let their PO execute commands on the production server, a fair number of teams seem to allow a PO's or a third-party reporter's Jira or Linear tickets to be executed by an agent proxy, unsupervised.
 
-One such agent plane is [Epiq](https://epiq.sh), among [other agent trackers](https://github.com/gastownhall/beads). It is an issue tracker that persists state as an append-only log in your repo, as code, exposing it to agents via MCP tools. Living in the repo, it needs nothing but code access, which keeps access sandboxing simple too. And since every change is kept in the log, we can reconstruct and debug any dubious interaction via time travel, should something spiral.
+One such agent plane is [Epiq](https://epiq.sh), among others, such as [Beads](https://github.com/gastownhall/beads). Epiq is an issue tracker that persists state as an append-only log in your repo, as code, exposing tickets to agents via MCP tools. Living in the repo, it needs nothing but code access, which keeps access sandboxing simple too. And since every change is kept in the log, we can reconstruct and debug any dubious interaction via time travel, should something spiral.
 
 ## Fresh seeds
 
