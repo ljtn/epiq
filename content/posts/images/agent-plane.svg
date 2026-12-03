@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 320" width="900" height="320" role="img" aria-label="Two planes. The team issue tracker sits on top; only approved work passes down to the agents' own issue tracker, Epiq, which a planner, an implementer and a reviewer work from inside a sandbox.">
+	<style>
+		.wall  { fill: rgba(198,167,255,.04); stroke: #c6a7ff; stroke-width: 1; }
+		.plane { fill: rgba(103,212,232,.05); stroke: #67d4e8; stroke-width: 1.2; }
+		.board { fill: rgba(143,227,176,.08); stroke: #8fe3b0; stroke-width: 1.2; }
+		.box   { fill: #14131d; stroke: #9aa1b5; stroke-width: 1; }
+		.flow  { fill: none; stroke: #67d4e8; stroke-width: 1.2; }
+		.gate  { fill: none; stroke: #c6a7ff; stroke-width: 1.2; }
+		.ax    { font: 10px ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: .12em; fill: #6f86a3; }
+		.lbl   { font: 12px ui-monospace, SFMono-Regular, Menlo, monospace; fill: #9aa1b5; text-anchor: middle; dominant-baseline: central; }
+		.c-f   { fill: #c6a7ff; }
+		.c-e   { fill: #67d4e8; }
+		.c-b   { fill: #8fe3b0; }
+	</style>
+	<defs>
+		<marker id="ap-e" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+			<path d="M0 0 L8 4 L0 8 z" fill="#67d4e8" />
+		</marker>
+		<marker id="ap-f" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+			<path d="M0 0 L8 4 L0 8 z" fill="#c6a7ff" />
+		</marker>
+	</defs>
+
+	<rect class="board" x="20" y="20" width="860" height="36" rx="4" />
+	<text class="ax" x="36" y="42">HUMAN PLANE</text>
+	<text class="lbl c-b" x="450" y="38">Team issue tracker</text>
+	<text class="ax" x="864" y="42" text-anchor="end">TEAM · STAKEHOLDERS</text>
+
+	<path class="gate" d="M170 58 V98" marker-end="url(#ap-f)" />
+	<text class="ax c-f" x="182" y="82">APPROVED WORK ONLY</text>
+
+	<rect class="plane" x="20" y="100" width="860" height="56" rx="4" />
+	<text class="ax" x="36" y="132">AGENT PLANE</text>
+	<text class="lbl c-e" x="450" y="128">Agent issue tracker · Epiq</text>
+	<text class="ax" x="864" y="132" text-anchor="end">AGENTS ONLY</text>
+
+	<path class="flow" d="M170 158 V234" marker-start="url(#ap-e)" marker-end="url(#ap-e)" />
+	<path class="flow" d="M450 158 V234" marker-start="url(#ap-e)" marker-end="url(#ap-e)" />
+	<path class="flow" d="M730 158 V234" marker-start="url(#ap-e)" marker-end="url(#ap-e)" />
+
+	<rect class="wall" x="20" y="196" width="860" height="104" rx="4" />
+	<text class="ax" x="36" y="218">SANDBOX</text>
+	<rect class="box" x="50" y="236" width="240" height="44" rx="3" /><text class="lbl" x="170" y="258">Planner</text>
+	<rect class="box" x="330" y="236" width="240" height="44" rx="3" /><text class="lbl" x="450" y="258">Implementer</text>
+	<rect class="box" x="610" y="236" width="240" height="44" rx="3" /><text class="lbl" x="730" y="258">Reviewer</text>
+</svg>
