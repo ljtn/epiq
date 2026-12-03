@@ -116,7 +116,12 @@ export const replayInChild = async (
 	return new Promise(resolve => {
 		running.pending.set(id, resolve);
 		running.process.channel?.ref();
-		running.process.send({id, root, input} satisfies Request);
+		// A child that died before its exit was handled fails the send itself.
+		running.process.send({id, root, input} satisfies Request, error => {
+			if (!error) return;
+			running.pending.delete(id);
+			resolve(failed(`The replay process is gone: ${error.message}`));
+		});
 	});
 };
 
