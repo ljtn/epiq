@@ -40,3 +40,9 @@ Information sandboxing is a best effort, but given the risk of camouflaged ideas
 Dropping a ticket onto an autonomous agent tracker is the equivalent of writing and executing code on the server. Agents need a control plane with no clear path to communicate secrets to the outside, and limited paths for harmful ideas to enter, so that anything crossing between the planes is a deliberate human act.
 
 We may not be able to entirely stop harmful information from entering an agent context, but with a combination of [rigorous access control](./repo-native-tooling-for-sandboxes), information sandboxing and fresh agent sessions, we can reduce the risk, and given the right tooling we can trace down and debug dubious agent interactions.
+
+The battle for our agents' minds is on.
+
+---
+
+If this planted a seed, drop a comment below. I'd love to hear what grows.
