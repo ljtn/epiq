@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 320" width="900" height="320" role="img" aria-label="Two planes. The team issue tracker sits on top; only approved work passes down to the agents' own issue tracker, Epiq, which a planner, an implementer and a reviewer work from inside a sandbox.">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 320" width="900" height="320" role="img" aria-label="Two planes. The team issue tracker sits on top; only approved work passes down to the agents' own issue tracker, which a planner, an implementer and a reviewer work from inside a sandbox.">
 	<style>
 		.wall  { fill: rgba(198,167,255,.04); stroke: #c6a7ff; stroke-width: 1; }
 		.plane { fill: rgba(103,212,232,.05); stroke: #67d4e8; stroke-width: 1.2; }
@@ -31,7 +31,7 @@
 
 	<rect class="plane" x="20" y="100" width="860" height="56" rx="4" />
 	<text class="ax" x="36" y="132">AGENT PLANE</text>
-	<text class="lbl c-e" x="450" y="128">Agent issue tracker · Epiq</text>
+	<text class="lbl c-e" x="450" y="128">Agent issue tracker</text>
 	<text class="ax" x="864" y="132" text-anchor="end">AGENTS ONLY</text>
 
 	<path class="flow" d="M170 158 V234" marker-start="url(#ap-e)" marker-end="url(#ap-e)" />
