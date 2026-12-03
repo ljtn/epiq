@@ -82,6 +82,54 @@ const randomLog = (seed: number, size: number): ReconstructedEvent[] => {
 	});
 };
 
+const event = (
+	id: string,
+	ref: string | null,
+	fields: Record<string, unknown>,
+): ReconstructedEvent =>
+	({
+		id: [id, ref],
+		userId: 'u1',
+		userName: 'one',
+		...fields,
+	} as unknown as ReconstructedEvent);
+
+describe('conflicting copies', () => {
+	const genesis = event('A', null, {[GENESIS]: {}});
+
+	it('reports an id whose copies differ, whichever copy comes first', () => {
+		const real = event('B', 'A', {edit: {n: 1}});
+		const forged = event('B', 'A', {edit: {n: 2}});
+
+		for (const log of [
+			[genesis, real, forged],
+			[forged, genesis, real],
+		]) {
+			const {sorted, conflicts} = sortEventsIndexed(log, GENESIS);
+			expect(conflicts).toEqual(['B']);
+			expect(sorted.filter(entry => entry.id[0] === 'B')).toEqual([real]);
+		}
+	});
+
+	it('treats a copy from another actor as a different line', () => {
+		const copied = {...event('B', 'A', {edit: {n: 1}}), userId: 'u2'};
+		const {conflicts} = sortEventsIndexed(
+			[genesis, event('B', 'A', {edit: {n: 1}}), copied],
+			GENESIS,
+		);
+		expect(conflicts).toEqual(['B']);
+	});
+
+	it('does not report identical copies, even under another file name', () => {
+		const pending = {...event('B', 'A', {edit: {n: 1}}), userName: 'other'};
+		const {conflicts} = sortEventsIndexed(
+			[genesis, event('B', 'A', {edit: {n: 1}}), pending],
+			GENESIS,
+		);
+		expect(conflicts).toEqual([]);
+	});
+});
+
 describe('sortEvents', () => {
 	it('matches the reference order on hostile logs', () => {
 		for (let seed = 1; seed <= 300; seed++) {
