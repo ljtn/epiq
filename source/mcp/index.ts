@@ -11,6 +11,14 @@ console.info = console.error;
 console.debug = console.error;
 console.warn = console.error;
 
+const {isReplayChild, serveReplay} = await import(
+	'../lib/provenance/replay-process.js'
+);
+if (isReplayChild()) {
+	await serveReplay();
+	process.exit(0);
+}
+
 // Before anything reads the environment: one positional argument names this
 // server, saving every client config an `env` block for the common case.
 const {applyActorNameArgument} = await import('../lib/config/actor-env.js');
