@@ -45,9 +45,15 @@ vi.mock('../mcp/epiq-api.js', () => ({
 	sync: vi.fn(),
 }));
 
+// No board here: a real boot would add a state worktree to the checkout.
+vi.mock('../mcp/api/boot.js', async importOriginal => ({
+	...(await importOriginal<typeof import('../mcp/api/boot.js')>()),
+	bootLocal: vi.fn(async () => failed('No board in this test')),
+}));
+
 import {Client} from '@modelcontextprotocol/sdk/client/index.js';
 import {InMemoryTransport} from '@modelcontextprotocol/sdk/inMemory.js';
-import {succeeded} from '../lib/model/result-types.js';
+import {failed, succeeded} from '../lib/model/result-types.js';
 import {closeIssue, createIssue} from '../mcp/epiq-api.js';
 import {createMcpServer} from '../mcp/server.js';
 
