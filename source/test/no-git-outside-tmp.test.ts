@@ -1,4 +1,5 @@
 import childProcess from 'node:child_process';
+import {spawnSync} from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -68,5 +69,12 @@ describe('git is confined to throwaway directories in tests', () => {
 		expect(() =>
 			childProcess.execFileSync('node', ['-e', '0'], {cwd: process.cwd()}),
 		).not.toThrow();
+	});
+
+	// A named import (not the default) must see the same patch.
+	it('refuses git from a named child_process import', () => {
+		expect(() =>
+			spawnSync('git', ['status'], {cwd: process.cwd(), encoding: 'utf8'}),
+		).toThrow(/Refusing to run git outside a throwaway directory/);
 	});
 });
