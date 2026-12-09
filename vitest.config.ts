@@ -2,6 +2,8 @@ import {configDefaults, defineConfig} from 'vitest/config';
 
 export default defineConfig({
 	test: {
+		// One temp dir for the whole run, removed at its end.
+		globalSetup: ['source/test/helpers/global-tmpdir.ts'],
 		// Fail a test that aims git at the checkout instead of a temp dir, and
 		// one that resolves the real Epiq global dir (the live state worktree).
 		setupFiles: [

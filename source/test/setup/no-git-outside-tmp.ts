@@ -4,6 +4,7 @@
  */
 import childProcess from 'node:child_process';
 import fs from 'node:fs';
+import {syncBuiltinESMExports} from 'node:module';
 import os from 'node:os';
 import path from 'node:path';
 import {gitHookVarsIn, stripGitHookEnv} from './git-hook-env.js';
@@ -82,3 +83,6 @@ for (const name of [
 		return original(...args);
 	};
 }
+
+// Named imports of node:child_process only see the patch once synced.
+syncBuiltinESMExports();
