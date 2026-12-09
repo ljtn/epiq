@@ -537,6 +537,7 @@ export const execGitAllowFail = ({
 export const readGitBlobsBatch = (
 	hashes: string[],
 	cwd: string,
+	maxBlobBytes = MAX_BLOB_BYTES,
 ): Promise<Result<Map<string, string>>> =>
 	new Promise(resolve => {
 		if (hashes.length === 0) {
@@ -632,7 +633,7 @@ export const readGitBlobsBatch = (
 				const size = Number(match[1]);
 				// Left out past the cap rather than decoded: the reader treats a
 				// missing blob as one it will not draw.
-				if (size <= MAX_BLOB_BYTES) {
+				if (size <= maxBlobBytes) {
 					blobs.set(hash, buffer.toString('utf8', offset, offset + size));
 				}
 				// +1 skips the single trailing newline `--batch` appends after content.
