@@ -4,7 +4,7 @@
 import {createHash} from 'node:crypto';
 import path from 'node:path';
 import {execGit, readGitBlobsBatch} from '../../git/git-utils.js';
-import {parseEventText} from '../event/event-parse.js';
+import {parseEventFileActor, parseEventText} from '../event/event-parse.js';
 import {variantKey} from '../event/event-order.js';
 import type {ReconstructedEvent} from '../event/event-parse.js';
 import {isPendingFileName} from '../event/pending-log.js';
@@ -77,10 +77,11 @@ const listLogBlobs = async (
 	return succeeded('Listed log files', blobs);
 };
 
-/** Each committed log file's text at `commit`, a batch of files at a time. */
+/** Each wanted log file's text at `commit`, a batch of files at a time. */
 export const readLogFiles = async (
 	root: string,
 	commit: string,
+	wanted: (file: string) => boolean,
 	onFile: (file: string, text: string) => Result<unknown> | void,
 ): Promise<Result<true>> => {
 	const listed = await listLogBlobs(root, commit);
@@ -92,10 +93,13 @@ export const readLogFiles = async (
 		const read = await readGitBlobsBatch(
 			batch.map(({blob}) => blob),
 			root,
+			Infinity,
 		);
 		if (isFail(read)) return failed(read.message);
 		for (const {file, blob} of batch) {
-			const answer = onFile(file, read.value.get(blob) ?? '');
+			const text = read.value.get(blob);
+			if (text === undefined) return failed(`Unable to read ${file}`);
+			const answer = onFile(file, text);
 			if (answer && isFail(answer)) return failed(answer.message);
 		}
 		batch = [];
@@ -104,6 +108,7 @@ export const readLogFiles = async (
 	};
 
 	for (const entry of listed.value) {
+		if (!wanted(entry.file)) continue;
 		if (batch.length > 0 && bytes + entry.size > BATCH_BYTES) {
 			const flushed = await flush();
 			if (isFail(flushed)) return flushed;
@@ -115,13 +120,19 @@ export const readLogFiles = async (
 	return batch.length > 0 ? flush() : succeeded('Read log files', true);
 };
 
-/** Every committed event line at `commit`, each copy kept. */
+/** Committed event lines at `commit`, each copy kept: all, or some actors'. */
 export const readCommittedEntries = async (
 	root: string,
 	commit: string,
+	actors?: Set<string>,
 ): Promise<Result<ReconstructedEvent[]>> => {
+	const wanted = (file: string): boolean => {
+		if (!actors) return true;
+		const actor = parseEventFileActor(file);
+		return !isFail(actor) && actors.has(actor.value.userId);
+	};
 	const entries: ReconstructedEvent[] = [];
-	const read = await readLogFiles(root, commit, (file, text) => {
+	const read = await readLogFiles(root, commit, wanted, (file, text) => {
 		const parsed = parseEventText(text, path.basename(file));
 		if (isFail(parsed)) return parsed;
 		for (const entry of parsed.value) entries.push(entry);

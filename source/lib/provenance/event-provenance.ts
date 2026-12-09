@@ -3,11 +3,7 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
-import {
-	execGitAllowFail,
-	isGitTimeout,
-	isOutputOverflow,
-} from '../../git/git-utils.js';
+import {execGitAllowFail, isOutputOverflow} from '../../git/git-utils.js';
 import {variantKey} from '../event/event-order.js';
 import {
 	ENVELOPE_KEYS,
@@ -19,6 +15,7 @@ import {
 	EVENTS_PATH,
 	gitIn,
 	isLogFile,
+	readCommittedEntries,
 	resolveCommit,
 	variantIdOf,
 } from './committed-log.js';
@@ -83,6 +80,8 @@ const QUOTE_OFF = ['-c', 'core.quotePath=false'];
 
 const DIFF_ARGS = [
 	'-p',
+	// A NUL byte or a `-diff` attribute would otherwise hide a file's lines.
+	'--text',
 	'-U0',
 	'--no-renames',
 	'--no-ext-diff',
@@ -153,7 +152,7 @@ const parseLinesOf = (
 // existing line as both.
 const addedVariants = (
 	files: Map<string, FileDiff>,
-): Map<string, {entry: ReconstructedEvent; file: string}> => {
+): Map<string, ReconstructedEvent> => {
 	const removed = new Set<string>();
 	for (const [filePath, diff] of files) {
 		for (const entry of parseLinesOf(filePath, diff.removed)) {
@@ -161,11 +160,11 @@ const addedVariants = (
 		}
 	}
 
-	const added = new Map<string, {entry: ReconstructedEvent; file: string}>();
+	const added = new Map<string, ReconstructedEvent>();
 	for (const [filePath, diff] of files) {
 		for (const entry of parseLinesOf(filePath, diff.added)) {
 			const key = variantKey(entry);
-			if (!removed.has(key)) added.set(key, {entry, file: filePath});
+			if (!removed.has(key)) added.set(key, entry);
 		}
 	}
 	return added;
@@ -270,25 +269,37 @@ const diffAgainst = async (
 	return succeeded('Diffed against parent', files);
 };
 
-// The lines `parent` holds in `file`, read once per pair.
-const parentLines = (root: string) => {
-	const held = new Map<string, Set<string>>();
-	return async (parent: string, file: string): Promise<Result<Set<string>>> => {
-		const key = `${parent}:${file}`;
-		const known = held.get(key);
-		if (known) return succeeded('Known parent lines', known);
+// What a merge adds against every one of its parents.
+const addedByMerge = async (
+	root: string,
+	{sha, parents}: Commit,
+): Promise<Result<Map<string, ReconstructedEvent>>> => {
+	let common: Map<string, ReconstructedEvent> | null = null;
+	for (const parent of parents) {
+		const diff = await diffAgainst(root, parent, sha);
+		if (isFail(diff)) return diff;
+		const added = addedVariants(diff.value);
+		const before: Map<string, ReconstructedEvent> = common ?? added;
+		common = new Map([...before].filter(([key]) => added.has(key)));
+	}
+	return succeeded('Diffed merge', common ?? new Map());
+};
 
-		const shown = await gitIn(root, ['cat-file', '-p', key]);
-		// No such file in the parent: it holds none of its lines.
-		if (isFail(shown) && isGitTimeout(shown.message)) return shown;
-		const lines = new Set(
-			isFail(shown)
-				? []
-				: parseLinesOf(file, shown.value.stdout.split('\n')).map(variantKey),
-		);
-		held.set(key, lines);
-		return succeeded('Read parent lines', lines);
-	};
+// Every line of these actors that any of `commits` holds.
+const linesHeld = async (
+	root: string,
+	commits: Iterable<string>,
+	actors: Set<string>,
+): Promise<Result<Set<string>>> => {
+	const lines = new Set<string>();
+	if (actors.size === 0) return succeeded('No actors to read', lines);
+
+	for (const commit of commits) {
+		const read = await readCommittedEntries(root, commit, actors);
+		if (isFail(read)) return failed(read.message);
+		for (const entry of read.value) lines.add(variantKey(entry));
+	}
+	return succeeded('Read held lines', lines);
 };
 
 // The nodes a line names, read off its payload: no board state needed.
@@ -353,56 +364,57 @@ export const eventProvenance = async (
 		return failed(SHALLOW_HISTORY);
 	}
 
+	// The lines each commit's diff adds: a second copy of a line counts too.
+	const addedBy = new Map<string, Map<string, ReconstructedEvent>>();
+	const single = listed.value.filter(({parents}) => parents.length <= 1);
+	const diffed = await diffCommits(root, single, (sha, files) => {
+		addedBy.set(sha, addedVariants(files));
+	});
+	if (isFail(diffed)) return diffed;
+
+	for (const commit of listed.value) {
+		if (commit.parents.length <= 1) continue;
+		const added = await addedByMerge(root, commit);
+		if (isFail(added)) return added;
+		addedBy.set(commit.sha, added.value);
+	}
+
+	// Starts as what the walk's outside parents hold, so a line not in `seen`
+	// is in no parent, and only the others need their parents read.
+	const walked = new Set(listed.value.map(({sha}) => sha));
+	const outside = new Set(
+		listed.value.flatMap(({parents}) => parents.filter(p => !walked.has(p))),
+	);
+	const actors = new Set(
+		[...addedBy.values()].flatMap(added =>
+			[...added.values()].map(({userId}) => userId),
+		),
+	);
+	const before = await linesHeld(root, outside, actors);
+	if (isFail(before)) return before;
+	const seen = before.value;
+
 	const carried = new Map<
 		string,
 		{entry: ReconstructedEvent; commits: string[]}
 	>();
-	const seen = new Set<string>();
-	const carry = (key: string, entry: ReconstructedEvent, sha: string) => {
-		const held = carried.get(key);
-		if (held) held.commits.push(sha);
-		else carried.set(key, {entry, commits: [sha]});
-		seen.add(key);
-	};
-
-	const single = listed.value.filter(({parents}) => parents.length <= 1);
-	const parentOf = new Map(single.map(({sha, parents}) => [sha, parents[0]]));
-	// Lines seen earlier in the walk, to be checked against the parent itself.
-	const recheck: Array<{
-		sha: string;
-		key: string;
-		entry: ReconstructedEvent;
-		file: string;
-	}> = [];
-
-	const diffed = await diffCommits(root, single, (sha, files) => {
-		for (const [key, {entry, file}] of addedVariants(files)) {
-			if (seen.has(key) && parentOf.get(sha)) {
-				recheck.push({sha, key, entry, file});
-			} else carry(key, entry, sha);
-		}
-	});
-	if (isFail(diffed)) return diffed;
-
-	const linesOf = parentLines(root);
-	for (const {sha, key, entry, file} of recheck) {
-		const held = await linesOf(parentOf.get(sha)!, file);
-		if (isFail(held)) return held;
-		if (!held.value.has(key)) carry(key, entry, sha);
-	}
-
-	// A merge carries only what it adds against every parent.
 	for (const {sha, parents} of listed.value) {
-		if (parents.length <= 1) continue;
-		let common: Map<string, {entry: ReconstructedEvent}> | undefined;
-		for (const parent of parents) {
-			const diff = await diffAgainst(root, parent, sha);
-			if (isFail(diff)) return diff;
-			const added = addedVariants(diff.value);
-			const before: Map<string, {entry: ReconstructedEvent}> = common ?? added;
-			common = new Map([...before].filter(([key]) => added.has(key)));
+		const added = [...(addedBy.get(sha) ?? [])];
+		const copied = added.filter(([key]) => seen.has(key));
+		const held = await linesHeld(
+			root,
+			parents,
+			new Set(copied.map(([, {userId}]) => userId)),
+		);
+		if (isFail(held)) return held;
+
+		for (const [key, entry] of added) {
+			if (held.value.has(key)) continue;
+			const known = carried.get(key);
+			if (known) known.commits.push(sha);
+			else carried.set(key, {entry, commits: [sha]});
+			seen.add(key);
 		}
-		for (const [key, {entry}] of common ?? []) carry(key, entry, sha);
 	}
 
 	return succeeded('Traced event provenance', {

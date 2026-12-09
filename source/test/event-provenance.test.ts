@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {afterEach, beforeEach, describe, expect, it} from 'vitest';
+import {MAX_BLOB_BYTES} from '../git/git-utils.js';
 import {isFail, type Result} from '../lib/model/result-types.js';
 import {variantIdOf} from '../lib/provenance/committed-log.js';
 import {
@@ -229,6 +230,68 @@ describe('event provenance', () => {
 		expect(carriesOf(carries, board)[0]!.commits).toEqual([first, restored]);
 	});
 
+	it('does not count a second copy of a line from before since as a carrier', async () => {
+		append(HUMAN, genesis, board);
+		const base = commit('base');
+		append(HUMAN, todo, board);
+		const copied = commit('copied');
+
+		const {carries} = value(
+			await eventProvenance(root, {ref: 'main', since: base}),
+		);
+		expect(carries.map(({event, commits}) => [event, commits])).toEqual([
+			[variantOf(HUMAN, todo), [copied]],
+		]);
+	});
+
+	it('does not count a union merge that doubles a line as its carrier', async () => {
+		fs.writeFileSync(
+			path.join(root, '.gitattributes'),
+			'*.jsonl merge=union\n',
+		);
+		append(HUMAN, genesis);
+		const base = commit('base');
+		git('checkout', '-q', '-b', 'side');
+		append(HUMAN, board, todo);
+		const side = commit('side');
+		git('checkout', '-q', 'main');
+		append(HUMAN, ready, board, created);
+		const mainline = commit('mainline');
+		git('merge', '-q', '--no-ff', '-m', 'merge', 'side');
+		const copies = fs
+			.readFileSync(logOf(HUMAN), 'utf8')
+			.split('\n')
+			.filter(line => line === text(board));
+		expect(copies).toHaveLength(2);
+
+		for (const since of [undefined, base]) {
+			const {carries} = value(
+				await eventProvenance(root, {ref: 'main', since}),
+			);
+			expect(carriesOf(carries, board)[0]!.commits.sort()).toEqual(
+				[mainline, side].sort(),
+			);
+		}
+	});
+
+	it.each([
+		['a NUL byte', () => fs.appendFileSync(logOf(HUMAN), '\0\n')],
+		[
+			'a -diff attribute',
+			() =>
+				fs.writeFileSync(path.join(root, '.gitattributes'), '*.jsonl -diff\n'),
+		],
+	])('still sees lines in a log git calls binary by %s', async (_, hide) => {
+		append(HUMAN, genesis);
+		commit('genesis');
+		hide();
+		append(HUMAN, board);
+		const hidden = commit('hidden');
+
+		const {carries} = value(await eventProvenance(root, {ref: 'main'}));
+		expect(carriesOf(carries, board)[0]?.commits).toEqual([hidden]);
+	});
+
 	it('keeps a forged copy under a trusted id apart from the real one', async () => {
 		append(HUMAN, genesis, board, todo, ready, moved);
 		const real = commit('real');
@@ -361,6 +424,13 @@ describe('ticket replay', () => {
 		);
 		expect(answer.selected?.count).toBe(5);
 		expect(answer.selected?.digest).toMatch(/^[0-9a-f]{40}$/);
+	});
+
+	it('replays a log past the size a file diff is drawn from', async () => {
+		fs.appendFileSync(logOf(HUMAN), ' '.repeat(MAX_BLOB_BYTES) + '\n');
+		commit('large');
+
+		expect((await replay()).placedBy).toBe(variantOf(HUMAN, moved));
 	});
 
 	it('refuses a ref that is not a full commit sha', async () => {
