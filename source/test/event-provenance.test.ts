@@ -203,14 +203,7 @@ describe('event provenance', () => {
 		commit('board');
 		const shallow = fs.mkdtempSync(path.join(os.tmpdir(), 'epiq-shallow-'));
 		try {
-			execFileSync('git', [
-				'clone',
-				'-q',
-				'--depth',
-				'1',
-				`file://${root}`,
-				shallow,
-			]);
+			git('clone', '-q', '--depth', '1', `file://${root}`, shallow);
 			const refused = await eventProvenance(shallow, {ref: 'HEAD'});
 			expect(isFail(refused) && refused.message).toBe(SHALLOW_HISTORY);
 		} finally {
