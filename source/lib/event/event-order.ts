@@ -28,29 +28,6 @@ export const compareEvents = (
 export const variantKey = (entry: ReconstructedEvent): string =>
 	JSON.stringify({...entry, userName: undefined});
 
-// Ids carried by more than one distinct line, from the indexes of their copies.
-const conflictingIds = (
-	events: ReconstructedEvent[],
-	copies: number[],
-): string[] => {
-	if (copies.length === 0) return [];
-
-	const collided = new Set(copies.map(index => events[index]!.id[0]));
-	const variants = new Map<string, Set<string>>();
-	for (const entry of events) {
-		const id = entry.id[0];
-		if (!collided.has(id)) continue;
-		const keys = variants.get(id) ?? new Set();
-		keys.add(variantKey(entry));
-		variants.set(id, keys);
-	}
-
-	return [...variants]
-		.filter(([, keys]) => keys.size > 1)
-		.map(([id]) => id)
-		.sort();
-};
-
 /**
  * The causal order: a forest by `refId`, siblings by id, walked depth-first.
  * `genesis` names the only action allowed to be a root.
@@ -203,14 +180,20 @@ export const sortEventsIndexed = (
 	// Ids as numbers, one per distinct id: a duplicate shares its number.
 	const idNumbers = new Map<string, number>();
 	const idOf = new Int32Array(count);
-	const copies: number[] = [];
+	const firstOf = new Int32Array(count);
+	const conflicting = new Set<string>();
 	for (let index = 0; index < count; index++) {
 		const eventId = events[index]!.id[0];
 		let number = idNumbers.get(eventId);
 		if (number === undefined) {
 			number = idNumbers.size;
 			idNumbers.set(eventId, number);
-		} else copies.push(index);
+			firstOf[number] = index;
+		} else if (
+			variantKey(events[index]!) !== variantKey(events[firstOf[number]!]!)
+		) {
+			conflicting.add(eventId);
+		}
 		idOf[index] = number;
 	}
 
@@ -325,7 +308,7 @@ export const sortEventsIndexed = (
 			remaining.length > 0 ? -1 : tail,
 			tailPhase,
 		),
-		conflicts: conflictingIds(events, copies),
+		conflicts: [...conflicting].sort(),
 	};
 };
 
