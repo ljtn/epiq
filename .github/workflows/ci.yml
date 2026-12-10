@@ -242,7 +242,7 @@ jobs:
           esac
 
   release:
-    name: Release ${{ matrix.artifact }}
+    name: Release ${{ matrix.name }}
     if: startsWith(github.ref, 'refs/tags/v')
     needs: [test, gui, collaboration, stress]
     permissions:
@@ -251,18 +251,27 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - os: macos-latest
+          # Both Mac binaries in one job: hosted Mac runners are scarce.
+          - name: macos
+            os: macos-latest
+            bin: epiq
             artifact: epiq-macos-arm64
+            files: dist/epiq-macos-arm64 dist/epiq-macos-x64
+          - name: linux-x64
+            os: ubuntu-latest
             bin: epiq
-          - os: ubuntu-latest
             artifact: epiq-linux-x64
+            files: dist/epiq-linux-x64
+          - name: linux-arm64
+            os: ubuntu-24.04-arm
             bin: epiq
-          - os: ubuntu-24.04-arm
             artifact: epiq-linux-arm64
-            bin: epiq
-          - os: windows-latest
-            artifact: epiq-windows-x64.exe
+            files: dist/epiq-linux-arm64
+          - name: windows-x64
+            os: windows-latest
             bin: epiq.exe
+            artifact: epiq-windows-x64.exe
+            files: dist/epiq-windows-x64.exe
 
     runs-on: ${{ matrix.os }}
 
@@ -281,71 +290,44 @@ jobs:
       - name: Rename artifact
         run: mv dist/${{ matrix.bin }} dist/${{ matrix.artifact }}
 
-      - name: Upload to release
-        uses: softprops/action-gh-release@v2
-        with:
-          files: dist/${{ matrix.artifact }}
-          fail_on_unmatched_files: true
-          # Re-asserted on every upload rather than relying on the action to
-          # preserve what `release-hold` set, and it is what creates the release
-          # as a prerelease when the tag was pushed without one.
-          prerelease: true
-
-  # macOS Intel (x64) is cross-built on the Apple-silicon runner rather than
-  # on a macos-13 Intel runner, whose hosted pool is scarce and was the cause
-  # of release jobs timing out for 24h while awaiting a runner. The SEA blob is
-  # architecture-independent, so we inject it into an x64 Node binary.
-  release-macos-x64:
-    name: Release epiq-macos-x64
-    if: startsWith(github.ref, 'refs/tags/v')
-    needs: [test, gui, collaboration, stress]
-    permissions:
-      contents: write
-    runs-on: macos-latest
-
-    steps:
-      - uses: actions/checkout@v4
-
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '22'
-          cache: npm
-
-      - run: npm ci
-
+      # The SEA blob is architecture-independent, so the Intel binary is the
+      # same build injected into an x64 Node.
       - name: Download matching x64 Node
+        if: matrix.name == 'macos'
         run: |
           NODE_VERSION="$(node -p 'process.version')"
-          curl -fsSL "https://nodejs.org/dist/${NODE_VERSION}/node-${NODE_VERSION}-darwin-x64.tar.gz" -o /tmp/node-x64.tar.gz
+          curl -fsSL --retry 5 "https://nodejs.org/dist/${NODE_VERSION}/node-${NODE_VERSION}-darwin-x64.tar.gz" -o /tmp/node-x64.tar.gz
           mkdir -p /tmp/node-x64
           tar -xzf /tmp/node-x64.tar.gz -C /tmp/node-x64 --strip-components=1
 
-      - name: Build x64 binary
-        run: npm run build:binary
+      - name: Build macOS x64 binary
+        if: matrix.name == 'macos'
+        run: npm run build:binary && mv dist/epiq dist/epiq-macos-x64
         env:
           EPIQ_SEA_NODE: /tmp/node-x64/bin/node
 
-      - name: Verify architecture
+      - name: Verify macOS architectures
+        if: matrix.name == 'macos'
         run: |
-          file dist/epiq
-          file dist/epiq | grep -q x86_64 || { echo "::error::built binary is not x86_64"; exit 1; }
+          for arch in arm64 x86_64; do
+            binary="dist/epiq-macos-${arch/x86_64/x64}"
+            file "$binary" | grep -q "$arch" || { echo "::error::$binary is not $arch"; exit 1; }
+          done
           # Best-effort runtime smoke test via Rosetta (present on GitHub's
           # macOS Apple-silicon runners). The arch check above is the hard gate.
-          if arch -x86_64 dist/epiq --version; then
+          if arch -x86_64 dist/epiq-macos-x64 --version; then
             echo "Rosetta smoke test passed."
           else
             echo "::warning::Rosetta smoke test unavailable; relying on the arch check."
           fi
 
-      - name: Rename artifact
-        run: mv dist/epiq dist/epiq-macos-x64
-
       - name: Upload to release
-        uses: softprops/action-gh-release@v2
-        with:
-          files: dist/epiq-macos-x64
-          fail_on_unmatched_files: true
-          prerelease: true
+        shell: bash
+        run: sh source/scripts/upload-release.sh "$TAG" ${{ matrix.files }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
 
   # Every binary is up, so the release can stop being a prerelease. A tag
   # carrying a semver prerelease suffix — `v1.9.0-rc.1` — is one on purpose and
@@ -354,7 +336,7 @@ jobs:
   release-publish:
     name: Publish release
     if: startsWith(github.ref, 'refs/tags/v') && !contains(github.ref_name, '-')
-    needs: [release, release-macos-x64]
+    needs: release
     permissions:
       contents: write
     runs-on: ubuntu-latest
