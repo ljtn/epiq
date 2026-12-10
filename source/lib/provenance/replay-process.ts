@@ -7,23 +7,10 @@ import type {ReplayAnswer, ReplayInput} from './ticket-replay.js';
 
 const CHILD_FLAG = 'EPIQ_REPLAY_CHILD';
 
-type Request = {id: number; root: string; input: ReplayInput};
-type Reply = {id: number; answer: Result<ReplayAnswer>};
+export type Request = {id: number; root: string; input: ReplayInput};
+export type Reply = {id: number; answer: Result<ReplayAnswer>};
 
 export const isReplayChild = (): boolean => process.env[CHILD_FLAG] === '1';
-
-/** In the child: answers replays until the parent goes away. */
-export const serveReplay = async (): Promise<void> => {
-	const {replayTickets} = await import('./ticket-replay.js');
-
-	await new Promise<void>(resolve => {
-		process.on('message', async (request: Request) => {
-			const answer = await replayTickets(request.root, request.input);
-			process.send?.({id: request.id, answer} satisfies Reply);
-		});
-		process.on('disconnect', resolve);
-	});
-};
 
 // This program again: its script under node, the binary itself as a SEA.
 let command: (() => Promise<string[]>) | null = null;
