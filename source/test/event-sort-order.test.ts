@@ -111,6 +111,14 @@ describe('conflicting copies', () => {
 		}
 	});
 
+	it('reports a differing copy that follows an identical one, once', () => {
+		const real = event('B', 'A', {edit: {n: 1}});
+		const forged = event('B', 'A', {edit: {n: 2}});
+		const log = [genesis, real, {...real}, forged, {...forged}];
+
+		expect(sortEventsIndexed(log, GENESIS).conflicts).toEqual(['B']);
+	});
+
 	it('treats a copy from another actor as a different line', () => {
 		const copied = {...event('B', 'A', {edit: {n: 1}}), userId: 'u2'};
 		const {conflicts} = sortEventsIndexed(
