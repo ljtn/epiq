@@ -84,22 +84,26 @@ import {installSkill} from './epiq-skill.js';
 import {runExclusive} from './epiq-time-travel.js';
 
 // Compact, and `isError` stands in for the status field.
-export const resultJson = <T>(result: Result<T>) => ({
-	isError: isFail(result),
-	content: [
-		{
-			type: 'text' as const,
-			text: JSON.stringify(
-				isFail(result)
-					? {message: result.message}
-					: {
-							message: result.message,
-							value: compactReply(shortenIds(result.value)),
-					  },
-			),
-		},
-	],
+const reply = (isError: boolean, body: object) => ({
+	isError,
+	content: [{type: 'text' as const, text: JSON.stringify(body)}],
 });
+
+// For a consumer that compares ids: full ones, whatever board is loaded.
+const fullIdsJson = <T>(result: Result<T>) =>
+	isFail(result)
+		? reply(true, {message: result.message})
+		: reply(false, {
+				message: result.message,
+				value: compactReply(result.value),
+		  });
+
+export const resultJson = <T>(result: Result<T>) =>
+	fullIdsJson(
+		isFail(result)
+			? result
+			: succeeded(result.message, shortenIds(result.value)),
+	);
 
 // Refs are resolved against this repo's board, so it boots first.
 const withFullIds = async <I extends ToolInput>(
@@ -878,21 +882,21 @@ export const createMcpServer = () => {
 		'epiq_event_provenance',
 		{
 			description:
-				'For a consumer that trusts only some changes. Per event line committed in since..ref: `event` (id@variant), its actor (from the log file, unauthenticated), action, the nodes it names, and the commits that first carried it. Returns ref as a full sha and `clone`, where `git -C <clone> verify-commit <sha>` checks a commit; trust a line only when its carrier is signed by its actor. Without since it walks all history, slow on a large board: store answers and pass the last ref as since. Fails if since is not an ancestor of ref, or if the clone is shallow past since.',
+				'For a consumer that trusts only some changes. Per event line committed in since..ref: `event` (id@variant), its actor (from the log file, unauthenticated), action, the nodes it names, and the commits that first carried it; every id is full, not a ref. Returns ref as a full sha and `clone`, where `git -C <clone> verify-commit <sha>` checks a commit; trust a line only when its carrier is signed by its actor. Without since it walks all history, slow on a large board: store answers and pass the last ref as since. Fails if since is not an ancestor of ref, or if the clone is shallow past since.',
 			inputSchema: z.object({
 				repoRoot: z.string().optional(),
 				ref: z.string().min(1).max(256),
 				since: z.string().min(1).max(256).optional(),
 			}),
 		},
-		async input => resultJson(await traceEventProvenance(input)),
+		async input => fullIdsJson(await traceEventProvenance(input)),
 	);
 
 	server.registerTool(
 		'epiq_ticket_replay',
 		{
 			description:
-				"Tickets' state at a commit (ref: a full sha, from epiq_event_provenance) when only chosen events apply: every event in actorIds' logs, plus include, minus exclude (full event ids, or id@variant, never refs); genesis always. None of the three: every committed event. Per ticket: lane, board, title, description, tags, and placedBy (the last applied event that changed its lane), or missing when not on the replayed board. Anyone can append to any actor's log, so exclude every variant there not carried by a commit its actor signed, or forged lines apply. `selected` (count and sha1 of the sorted id@variant keys chosen) lets you check the selection against your own.",
+				"Tickets' state at a commit (ref: a full sha, from epiq_event_provenance) when only chosen events apply: every event in actorIds' logs, plus include, minus exclude (full event ids, or id@variant, never refs); genesis always. None of the three: every committed event. Per ticket: lane, board, title, description, tags, and placedBy (the last applied event that changed its lane), or missing when not on the replayed board; every id is full, not a ref. Anyone can append to any actor's log, so exclude every variant there not carried by a commit its actor signed, or forged lines apply. `selected` (count and sha1 of the sorted id@variant keys chosen) lets you check the selection against your own.",
 			inputSchema: z.object({
 				repoRoot: z.string().optional(),
 				ref: z.string().length(40),
@@ -904,7 +908,7 @@ export const createMcpServer = () => {
 		},
 		async input => {
 			const expanded = await runExclusive(() => withFullIds(input));
-			return resultJson(
+			return fullIdsJson(
 				isFail(expanded) ? expanded : await replayTicketState(expanded.value),
 			);
 		},
