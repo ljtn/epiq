@@ -11,10 +11,9 @@ console.info = console.error;
 console.debug = console.error;
 console.warn = console.error;
 
-const {isReplayChild, serveReplay} = await import(
-	'../lib/provenance/replay-process.js'
-);
+const {isReplayChild} = await import('../lib/provenance/replay-process.js');
 if (isReplayChild()) {
+	const {serveReplay} = await import('../lib/provenance/replay-child.js');
 	await serveReplay();
 	process.exit(0);
 }

@@ -3,7 +3,6 @@
 // needs CJS, so the ESM bundle is loaded from a CJS bootstrap via a data: URL.
 
 import {execSync, spawn} from 'node:child_process';
-import {build} from 'esbuild';
 import {
 	readFileSync,
 	writeFileSync,
@@ -18,6 +17,7 @@ import {tmpdir} from 'node:os';
 import {platform} from 'node:process';
 import {fileURLToPath} from 'node:url';
 import {dirname, delimiter, join, resolve} from 'node:path';
+import {bundleForSea} from './sea-bundle.mjs';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const root = resolve(__dirname, '../..');
@@ -29,48 +29,10 @@ function run(cmd, opts = {}) {
 
 mkdirSync(resolve(root, 'dist'), {recursive: true});
 
-// 1. Bundle to ESM (supports top-level await; react-devtools-core is stubbed)
+// 1-2. Bundle to ESM and patch it for the binary
 console.log('\n[1/7] Bundling to ESM...');
-// The API, not the CLI: cmd.exe on Windows strips the define's quotes.
-await build({
-	absWorkingDir: root,
-	entryPoints: ['source/Index.tsx'],
-	bundle: true,
-	platform: 'node',
-	format: 'esm',
-	target: 'node22',
-	minify: true,
-	define: {'process.env.NODE_ENV': '"production"'},
-	alias: {'react-devtools-core': './source/scripts/react-devtools-stub.js'},
-	outfile: 'dist/sea-inner.js',
-});
-
-// 2. Patch the ESM bundle: inject a `require` shim, since esbuild's CJS shim throws
-//    without one in ESM, and point import.meta.url at the executable.
 console.log('\n[2/7] Patching bundle...');
-let inner = readFileSync(resolve(root, 'dist/sea-inner.js'), 'utf8');
-
-const requireShim = [
-	'import { createRequire as __cjsCreateRequire } from "node:module";',
-	'const require = __cjsCreateRequire(process.env.__EPIQ_SEA_URL__ || "file:///");',
-	'',
-].join('\n');
-inner = requireShim + inner;
-
-// A placeholder keeps the two replacements apart. The bootstrap always sets
-// __EPIQ_SEA_URL__.
-const PH = '__EPIQ_IMPORT_META_URL__';
-inner = inner.replace(/\bimport\.meta\.url\b/g, PH);
-// Any other import.meta becomes a stand-in, parenthesised so it never parses as
-// a block. Its `resolve` finds nothing: the binary bundles every package.
-inner = inner.replace(
-	/\bimport\.meta\b/g,
-	`({url:${PH},resolve(s){throw new Error('Cannot resolve '+s)}})`,
-);
-// Expand the placeholder to the actual runtime expression.
-inner = inner.replace(new RegExp(PH, 'g'), 'process.env.__EPIQ_SEA_URL__');
-
-writeFileSync(resolve(root, 'dist/sea-inner.js'), inner);
+await bundleForSea(resolve(root, 'dist/sea-inner.js'));
 
 // 3. Wrap the ESM bundle in a CJS bootstrap that sets __EPIQ_SEA_URL__.
 console.log('\n[3/7] Creating CJS bootstrap...');

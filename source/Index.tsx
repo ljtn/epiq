@@ -20,7 +20,8 @@ import {
 import {setScreenRelease} from './lib/actions/default/navigation-action-utils.js';
 import {patchSetupSession} from './lib/state/setup-session.state.js';
 import {parseCliArgs} from './lib/command-line/cli-args.js';
-import {isReplayChild, serveReplay} from './lib/provenance/replay-process.js';
+import {serveReplay} from './lib/provenance/replay-child.js';
+import {isReplayChild} from './lib/provenance/replay-process.js';
 
 // The ticket replay child: this program again, serving replays only.
 if (isReplayChild()) {
