@@ -208,15 +208,15 @@ export const BulkDetails = ({
 
 			<Section title="Actions">
 				<ChipRow>
-					{openCount > 0 && (
-						<Button onClick={onCloseIssues}>
-							Close {openCount} {ticketWord(openCount)}
-						</Button>
-					)}
-
 					{openCount > 0 && onMoveIssues && (
 						<Button testId="bulk-move-to-board" onClick={onMoveIssues}>
 							Move to board
+						</Button>
+					)}
+
+					{openCount > 0 && (
+						<Button onClick={onCloseIssues}>
+							Close {openCount} {ticketWord(openCount)}
 						</Button>
 					)}
 

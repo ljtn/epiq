@@ -872,7 +872,7 @@ export const IssueDetails = ({
 										Reopen ticket
 									</Button>
 								) : (
-									<>
+									<div style={{display: 'flex', gap: 8}}>
 										{onMoveToBoard && (
 											<Button testId="move-to-board" onClick={onMoveToBoard}>
 												Move to board
@@ -881,7 +881,7 @@ export const IssueDetails = ({
 										<Button onClick={() => onCloseIssue(issue.id)}>
 											Close ticket
 										</Button>
-									</>
+									</div>
 								))
 							}
 						>
