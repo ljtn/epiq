@@ -208,7 +208,6 @@ export const useIssueMutations = ({
 		send('issue:reopen', {issueId});
 	};
 
-	// The server picks the lane, so the ticket leaves on the state that follows.
 	const addIssueComment = (issueId: string, body: string) => {
 		setState(prev => {
 			if (!prev) return prev;

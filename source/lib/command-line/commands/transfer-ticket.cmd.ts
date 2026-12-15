@@ -1,6 +1,8 @@
 import {ulid} from '../../event/ulid.js';
-import {materializeAndPersistAll} from '../../board/board-log.js';
-import {resolveActorId} from '../../board/board-log.js';
+import {
+	materializeAndPersistAll,
+	resolveActorId,
+} from '../../board/board-log.js';
 import {isBoardNode, isTicketNode} from '../../model/context.model.js';
 import {failed, isFail, Result, succeeded} from '../../model/result-types.js';
 import {resolveAndPersistRankForMove} from '../../repository/rank.js';

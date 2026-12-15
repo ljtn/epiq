@@ -219,19 +219,27 @@ export const goalNamesInScope = (): string[] => {
 	].map(goal => goal.name);
 };
 
-// Boards a ticket can be sent to: writable, and not the one on screen.
+// Boards a ticket can be sent to: writable, with a lane to land in, and not the
+// one on screen.
 export const transferBoardNames = (): string[] => {
 	const {breadCrumb = [], selectedNode, nodes} = getState();
+	const all = Object.values(nodes ?? {});
 	const here = [...breadCrumb, selectedNode].find(
 		node => node?.context === 'BOARD',
 	);
+	const withLanes = new Set(
+		all
+			.filter(node => isSwimlaneNode(node) && !node.isDeleted && !node.readonly)
+			.map(lane => lane.parentNodeId),
+	);
 
-	return Object.values(nodes ?? {})
+	return all
 		.filter(
 			node =>
 				isBoardNode(node) &&
 				!node.isDeleted &&
 				!node.readonly &&
+				withLanes.has(node.id) &&
 				node.id !== here?.id,
 		)
 		.map(board => board.title);

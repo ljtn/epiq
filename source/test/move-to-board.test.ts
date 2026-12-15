@@ -20,6 +20,8 @@ import {
 	moveIssue,
 } from '../mcp/epiq-api.js';
 import {nodeRepo} from '../lib/repository/node-repo.js';
+import {transferBoardNames} from '../lib/command-line/command-modifiers.js';
+import {patchState} from '../lib/state/state.js';
 import {buildTimelineEntries} from '../mcp/timeline-index.js';
 import {setupRepo, useTempHome} from './helpers/git-repo.js';
 
@@ -167,5 +169,17 @@ describe('a move across boards in the logs', () => {
 		);
 		expect(history).toContain('Moved issue to  Inbox  on  Product ');
 		expect(history).not.toContain(`${lanes[1]!.title}  on `);
+	});
+});
+
+describe(':transfer', () => {
+	it('offers only other writable boards with a lane', async () => {
+		const {repoRoot, home, lane} = await seed();
+		unwrap(await createBoard({repoRoot, title: 'Bare'}));
+		await lane('Inbox');
+
+		patchState({contextNodeId: home.id});
+
+		expect(transferBoardNames()).toEqual(['Product']);
 	});
 });

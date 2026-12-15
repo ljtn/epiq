@@ -1,4 +1,5 @@
 import {CmdKeywords} from '../../../../lib/command-line/cmd-keywords.js';
+import {namesakeLane} from '../../../../lib/utils/namesake-lane.js';
 import {CommandContext, GuiCommand} from './command.model';
 
 // The reasons a command cannot run, written once: every command that needs a
@@ -178,10 +179,7 @@ export const buildCommandRegistry = (): GuiCommand[] => [
 		getNextArguments: (context, picked) => {
 			const lanes =
 				context.boards.find(board => board.id === picked.id)?.lanes ?? [];
-			const namesake = context.issueLaneTitle?.trim().toLowerCase();
-			const same = lanes.find(
-				lane => lane.title.trim().toLowerCase() === namesake,
-			);
+			const same = namesakeLane(lanes, context.issueLaneTitle);
 
 			// The same-named lane first, where the MCP lands a ticket too.
 			return same

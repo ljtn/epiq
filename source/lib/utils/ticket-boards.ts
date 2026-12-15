@@ -13,6 +13,7 @@ import {NavNode} from '../model/navigation-node.model.js';
 import {failed, Result, succeeded} from '../model/result-types.js';
 import {orderChildrenOf} from '../repository/children.js';
 import {nodeRepo} from '../repository/node-repo.js';
+import {namesakeLane} from './namesake-lane.js';
 
 // Every board a lane has hung off, since lanes move between boards too.
 const boardsEverUnder = (laneId: string): string[] => {
@@ -34,8 +35,6 @@ export const boardsEverOnOf = (ticket: Ticket): string[] => {
 
 	return [...boards];
 };
-
-const laneKey = (title: string) => title.trim().toLowerCase();
 
 /**
  * Where a ticket sent to another board lands: the lane named like its own,
@@ -64,10 +63,7 @@ export const landingLane = (
 	const lanes = orderChildrenOf(nodes, boardId).filter(
 		(node): node is Swimlane => isSwimlaneNode(node) && !node.readonly,
 	);
-	const named = current
-		? lanes.find(lane => laneKey(lane.title) === laneKey(current.title))
-		: undefined;
-	const lane = named ?? lanes[0];
+	const lane = namesakeLane(lanes, current?.title) ?? lanes[0];
 
 	return lane
 		? succeeded('Found landing lane', lane)
