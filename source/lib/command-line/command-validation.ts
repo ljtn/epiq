@@ -58,6 +58,7 @@ import {
 	getOpenProjectModifiers,
 	goalNamesInScope,
 	laneInScope,
+	transferBoardNames,
 	REPLAY_DURATION_HINTS,
 } from './command-modifiers.js';
 import {
@@ -934,6 +935,13 @@ const validators: Record<CmdKeyword, Validator> = {
 			hint: goals.length
 				? hintDefault('goal:') + goals.join('') + hintDefault('')
 				: hintDefault('name a new goal ...'),
+		})(args);
+	},
+	[CmdKeywords.TRANSFER]: args => {
+		const boards = transferBoardNames().slice(0, 10).map(chip);
+
+		return requireModifierOrInputStr({
+			hint: hintDefault('to board:') + boards.join('') + hintDefault(''),
 		})(args);
 	},
 	// Undone by `:goal` again, so no confirm; but nothing typed after it either.

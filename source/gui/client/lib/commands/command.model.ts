@@ -37,6 +37,7 @@ export type CommandContext = {
 	issue: GuiIssue | null;
 	// The board on screen, which is the one a board command acts on.
 	board: {id: string; title: string; readonly: boolean} | null;
+	boards: {id: string; title: string; readonly: boolean}[];
 	tags: GuiTag[];
 	goals: GuiGoal[];
 	// Every ticket in every board, for the project-wide search.
@@ -50,6 +51,8 @@ export type CommandHandlers = {
 	openIssue: (issueId: string, boardRef: string) => void;
 	closeIssue: (issueId: string) => void;
 	reopenIssue: (issueId: string) => void;
+	// The picked tickets, or the open one.
+	moveToBoard: (boardId: string) => void;
 	addIssueTag: (issueId: string, tagName: string) => void;
 	removeIssueTag: (issueId: string, tagId: string) => void;
 	// A goal's id, or the name of one to find or make; null takes it out.

@@ -87,6 +87,7 @@ const getRankDirection = (
 const formatMoveLogMain = (
 	event: AppEvent<'move.node'>,
 	logEvolution: LogEvolutionForEvent<'move.node'>,
+	previousParent?: string,
 ): string => {
 	const parent = nodeRepo.getNode(event.payload.parent);
 	const parentLabel = parent
@@ -108,7 +109,18 @@ const formatMoveLogMain = (
 		}
 	}
 
-	return `Moved issue to ${parentLabel}`;
+	const fromLane = previousParent
+		? nodeRepo.getNode(previousParent)
+		: undefined;
+	const board = parent?.parentNodeId
+		? nodeRepo.getNode(parent.parentNodeId)
+		: undefined;
+
+	return board && fromLane && fromLane.parentNodeId !== board.id
+		? `Moved issue to ${parentLabel} on ${chalk.dim.bgBlack(
+				` ${board.title} `,
+		  )}`
+		: `Moved issue to ${parentLabel}`;
 };
 
 const formatAttachmentKb = (bytes: number): string =>
@@ -311,6 +323,8 @@ export const describeEvent = (event: AppEvent): string =>
 export const formatLogLine = <T extends AppEvent['action']>(
 	event: AppEvent<T>,
 	logEvolution: LogEvolutionForEvent<T>,
+	// The ticket's lane before this event, from any event that placed it.
+	previousParent?: string,
 ): string => {
 	const time = formatLogTime(event.id);
 	const user = formatUser(actorName(event.userId));
@@ -321,6 +335,7 @@ export const formatLogLine = <T extends AppEvent['action']>(
 			? formatMoveLogMain(
 					event as AppEvent<'move.node'>,
 					logEvolution as LogEvolutionForEvent<'move.node'>,
+					previousParent,
 			  )
 			: [formatLogAction(event.action), formatEventDetails(event)]
 					.filter(Boolean)

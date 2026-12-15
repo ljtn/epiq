@@ -1,3 +1,4 @@
+import {isBoardNode} from '../model/context.model.js';
 import {MIN_AUTO_SYNC_INTERVAL_MS} from '../config/auto-sync-interval.js';
 import {listRecentProjects} from '../config/recent-projects.js';
 import {isFail} from '../model/result-types.js';
@@ -144,6 +145,7 @@ const TICKET_COMMANDS = [
 	CmdKeywords.UNTAG,
 	CmdKeywords.GOAL,
 	CmdKeywords.UNGOAL,
+	CmdKeywords.TRANSFER,
 	CmdKeywords.ASSIGN,
 	CmdKeywords.UNASSIGN,
 	CmdKeywords.CLOSE_ISSUE,
@@ -215,6 +217,24 @@ export const goalNamesInScope = (): string[] => {
 		...shown,
 		...goalsOpenFirst().filter(goal => !shown.includes(goal)),
 	].map(goal => goal.name);
+};
+
+// Boards a ticket can be sent to: writable, and not the one on screen.
+export const transferBoardNames = (): string[] => {
+	const {breadCrumb = [], selectedNode, nodes} = getState();
+	const here = [...breadCrumb, selectedNode].find(
+		node => node?.context === 'BOARD',
+	);
+
+	return Object.values(nodes ?? {})
+		.filter(
+			node =>
+				isBoardNode(node) &&
+				!node.isDeleted &&
+				!node.readonly &&
+				node.id !== here?.id,
+		)
+		.map(board => board.title);
 };
 
 // `description` is offered whenever a ticket is in scope, even from a descendant node.
@@ -340,6 +360,10 @@ const getAvailableBaseCommands = ({
 			return Boolean(ticket && getTicketGoal(ticket));
 		}
 
+		if (command === CmdKeywords.TRANSFER) {
+			return Boolean(ticket) && transferBoardNames().length > 0;
+		}
+
 		if (command === CmdKeywords.RULE) {
 			const lane = laneInScope();
 			return Boolean(lane && !lane.readonly);
@@ -445,6 +469,8 @@ export const getCmdModifiers = (
 		],
 
 		[CmdKeywords.GOAL]: goalNamesInScope(),
+
+		[CmdKeywords.TRANSFER]: transferBoardNames(),
 
 		[CmdKeywords.RULE]: (() => {
 			const lane = laneInScope();

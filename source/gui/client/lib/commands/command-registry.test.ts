@@ -9,6 +9,7 @@ const handlers = (): CommandHandlers => ({
 	openIssue: vi.fn(),
 	closeIssue: vi.fn(),
 	reopenIssue: vi.fn(),
+	moveToBoard: vi.fn(),
 	addIssueTag: vi.fn(),
 	removeIssueTag: vi.fn(),
 	setIssueGoal: vi.fn(),
@@ -51,6 +52,7 @@ const context = (overrides: Partial<CommandContext> = {}): CommandContext => ({
 	scrubbing: false,
 	issue: issue(),
 	board: {id: 'board-1', title: 'Default', readonly: false},
+	boards: [],
 	tags: [],
 	goals: [],
 	tickets: [],
@@ -173,6 +175,32 @@ describe('the GUI command registry', () => {
 			expect(rank(find(CmdKeywords.SYNC))).toBe(0);
 			expect(rank(find(CmdKeywords.COMMENT))).toBe(1);
 		});
+	});
+
+	it('moves a ticket to another writable board, never this one or Closed', () => {
+		const move = find(CmdKeywords.TRANSFER);
+		const ctx = context({
+			boards: [
+				{id: 'board-1', title: 'Default', readonly: false},
+				{id: 'board-2', title: 'Product', readonly: false},
+				{id: 'closed', title: 'Closed', readonly: true},
+			],
+		});
+
+		expect(move.getArguments?.(ctx).map(board => board.id)).toEqual([
+			'board-2',
+		]);
+
+		move.run(ctx, {id: 'board-2', title: 'Product'});
+		expect(ctx.handlers.moveToBoard).toHaveBeenCalledWith('board-2');
+	});
+
+	it('holds a move back for a closed ticket', () => {
+		const move = find(CmdKeywords.TRANSFER);
+
+		expect(move.unavailable?.(context({issue: issue({isClosed: true})}))).toBe(
+			'Reopen it first',
+		);
 	});
 
 	it('renames the board on screen', () => {

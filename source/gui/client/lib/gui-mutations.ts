@@ -18,6 +18,7 @@ export const MUTATING_MESSAGE_TYPES = new Set<string>([
 	'swimlane:delete',
 	'swimlane:move',
 	'issues:move',
+	'issue:move:board',
 	'issue:close',
 	'issue:reopen',
 	'issue:edit:title',

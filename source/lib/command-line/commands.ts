@@ -28,6 +28,7 @@ import {
 	goalTicketCommand,
 	ungoalTicketCommand,
 } from './commands/goal-ticket.cmd.js';
+import {transferTicketCommand} from './commands/transfer-ticket.cmd.js';
 import {ruleLaneCommand, unruleLaneCommand} from './commands/lane-rule.cmd.js';
 import {assignUserCommand} from './commands/assign-user.cmd.js';
 import {unassignUserCommand} from './commands/unassign-user.cmd.js';
@@ -178,6 +179,13 @@ export const commands: CommandLineActionEntry[] = [
 		description: 'Put the selected issue in a goal, or name a new one',
 		mode: Mode.COMMAND_LINE,
 		action: goalTicketCommand,
+		onSuccess: () => patchState({mode: Mode.DEFAULT}),
+	},
+	{
+		intent: CmdIntent.TransferTicket,
+		description: 'Send the selected issue to another board',
+		mode: Mode.COMMAND_LINE,
+		action: transferTicketCommand,
 		onSuccess: () => patchState({mode: Mode.DEFAULT}),
 	},
 	{

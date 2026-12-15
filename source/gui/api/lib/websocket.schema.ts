@@ -76,6 +76,7 @@ export const GuiMessageSchema = z.discriminatedUnion('type', [
 		'issues:move',
 		z.object({issueId: id, parentId: id, position: position.optional()}),
 	),
+	message('issue:move:board', z.object({issueId: id, boardId: id})),
 	message('issue:edit:title', z.object({issueId: id, title: z.string()})),
 	message(
 		'issue:edit:description',

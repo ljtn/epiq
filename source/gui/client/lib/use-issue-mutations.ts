@@ -208,6 +208,10 @@ export const useIssueMutations = ({
 		send('issue:reopen', {issueId});
 	};
 
+	// The server picks the lane, so the ticket leaves on the state that follows.
+	const moveIssueToBoard = (issueId: string, boardId: string) =>
+		send('issue:move:board', {issueId, boardId});
+
 	const addIssueComment = (issueId: string, body: string) => {
 		setState(prev => {
 			if (!prev) return prev;
@@ -368,6 +372,7 @@ export const useIssueMutations = ({
 		removeIssueAssignee,
 		closeIssue,
 		reopenIssue,
+		moveIssueToBoard,
 		addIssueComment,
 		deleteIssueComment,
 		editIssueComment,

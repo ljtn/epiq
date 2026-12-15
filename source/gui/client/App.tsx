@@ -1438,6 +1438,7 @@ export const App = () => {
 		removeIssueAssignee,
 		closeIssue,
 		reopenIssue,
+		moveIssueToBoard,
 		addIssueComment,
 		deleteIssueComment,
 		editIssueComment,
@@ -1816,6 +1817,11 @@ export const App = () => {
 					readonly: selectedBoard.readonly,
 			  }
 			: null,
+		boards: (state?.boards ?? []).map(({id, title, readonly}) => ({
+			id,
+			title,
+			readonly,
+		})),
 		tags: state?.tags ?? [],
 		goals: state?.goals ?? [],
 		tickets: searchableTickets,
@@ -1839,6 +1845,14 @@ export const App = () => {
 				openIssueTab(id, 'overview', boardRef),
 			closeIssue,
 			reopenIssue,
+			moveToBoard: (boardId: string) => {
+				const moving = pickedIssues.length ? pickedIssues : [selectedIssue];
+				for (const issue of moving) {
+					if (issue && !issue.isClosed) moveIssueToBoard(issue.id, boardId);
+				}
+				clearPicked();
+				closeIssueDetails();
+			},
 			addIssueTag,
 			removeIssueTag,
 			setIssueGoal,

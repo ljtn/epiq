@@ -74,6 +74,9 @@ export const getCommandIntent = (command: string): CommandIntent => {
 		case CmdKeywords.MOVE:
 			return CmdIntent.Move;
 
+		case CmdKeywords.TRANSFER:
+			return CmdIntent.TransferTicket;
+
 		case CmdKeywords.PEEK:
 			return CmdIntent.Peek;
 
@@ -122,6 +125,7 @@ export const CmdIntent = {
 	UntagTicket: 'ticket-untag',
 	GoalTicket: 'ticket-goal',
 	UngoalTicket: 'ticket-ungoal',
+	TransferTicket: 'ticket-transfer',
 	RuleLane: 'lane-rule',
 	UnruleLane: 'lane-unrule',
 	AssignUserToTicket: 'ticket-assign-user',

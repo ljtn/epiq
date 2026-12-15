@@ -14,6 +14,7 @@ export const CmdKeywords = {
 	RULE: 'rule',
 	UNRULE: 'unrule',
 	MOVE: 'move',
+	TRANSFER: 'transfer',
 
 	PEEK: 'peek',
 	REPLAY: 'replay',
