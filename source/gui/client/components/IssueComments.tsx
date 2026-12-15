@@ -131,13 +131,18 @@ export const IssueComments = ({
 		pinnedRef.current = !focusedCommentId;
 		const gapBelow = () =>
 			scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight;
+		let settledHeight = scroller.scrollHeight;
 		const toBottom = () => {
-			if (pinnedRef.current) scroller.scrollTop = scroller.scrollHeight;
+			settledHeight = scroller.scrollHeight;
+			if (pinnedRef.current) scroller.scrollTop = settledHeight;
 			setHiddenBelow(gapBelow() > 1);
 		};
 		const onScroll = () => {
 			const gap = gapBelow();
-			pinnedRef.current = gap < 24;
+			// A scroll event arrives ahead of the observer. Growth it has not
+			// followed yet is not the reader scrolling away.
+			const unfollowed = Math.max(0, scroller.scrollHeight - settledHeight);
+			pinnedRef.current = gap - unfollowed < 24;
 			setHiddenBelow(gap > 1);
 		};
 
