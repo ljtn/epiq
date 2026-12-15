@@ -8,6 +8,7 @@ import {
 import {AppState} from '../model/app-state.model.js';
 import {
 	AnyContext,
+	isBoardNode,
 	isSwimlaneNode,
 	isTicketNode,
 	NavNodeCtx,
@@ -144,6 +145,7 @@ const TICKET_COMMANDS = [
 	CmdKeywords.UNTAG,
 	CmdKeywords.GOAL,
 	CmdKeywords.UNGOAL,
+	CmdKeywords.TRANSFER,
 	CmdKeywords.ASSIGN,
 	CmdKeywords.UNASSIGN,
 	CmdKeywords.CLOSE_ISSUE,
@@ -215,6 +217,32 @@ export const goalNamesInScope = (): string[] => {
 		...shown,
 		...goalsOpenFirst().filter(goal => !shown.includes(goal)),
 	].map(goal => goal.name);
+};
+
+// Boards a ticket can be sent to: writable, with a lane to land in, and not the
+// one on screen.
+export const transferBoardNames = (): string[] => {
+	const {breadCrumb = [], selectedNode, nodes} = getState();
+	const all = Object.values(nodes ?? {});
+	const here = [...breadCrumb, selectedNode].find(
+		node => node?.context === 'BOARD',
+	);
+	const withLanes = new Set(
+		all
+			.filter(node => isSwimlaneNode(node) && !node.isDeleted && !node.readonly)
+			.map(lane => lane.parentNodeId),
+	);
+
+	return all
+		.filter(
+			node =>
+				isBoardNode(node) &&
+				!node.isDeleted &&
+				!node.readonly &&
+				withLanes.has(node.id) &&
+				node.id !== here?.id,
+		)
+		.map(board => board.title);
 };
 
 // `description` is offered whenever a ticket is in scope, even from a descendant node.
@@ -340,6 +368,14 @@ const getAvailableBaseCommands = ({
 			return Boolean(ticket && getTicketGoal(ticket));
 		}
 
+		// On a card in a lane: from inside the ticket it would leave the view behind.
+		if (command === CmdKeywords.TRANSFER) {
+			return (
+				Boolean(selectedNode && isTicketNode(selectedNode)) &&
+				transferBoardNames().length > 0
+			);
+		}
+
 		if (command === CmdKeywords.RULE) {
 			const lane = laneInScope();
 			return Boolean(lane && !lane.readonly);
@@ -445,6 +481,8 @@ export const getCmdModifiers = (
 		],
 
 		[CmdKeywords.GOAL]: goalNamesInScope(),
+
+		[CmdKeywords.TRANSFER]: transferBoardNames(),
 
 		[CmdKeywords.RULE]: (() => {
 			const lane = laneInScope();

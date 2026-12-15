@@ -1,4 +1,5 @@
 import {useEffect, useState} from 'react';
+import {GuiCommandId} from './commands/command.model';
 
 /**
  * Whether the palette is open, and `Cmd/Ctrl+K` to open it from anywhere,
@@ -20,9 +21,23 @@ const isTypingTarget = (target: EventTarget | null): boolean => {
 
 export const useCommandPalette = (): {
 	open: boolean;
+	// The command a button opened it at, straight to its argument list.
+	start: GuiCommandId | null;
 	setOpen: (next: boolean) => void;
+	openAt: (command: GuiCommandId) => void;
 } => {
-	const [open, setOpen] = useState(false);
+	const [open, setOpenState] = useState(false);
+	const [start, setStart] = useState<GuiCommandId | null>(null);
+
+	const setOpen = (next: boolean) => {
+		setStart(null);
+		setOpenState(next);
+	};
+
+	const openAt = (command: GuiCommandId) => {
+		setStart(command);
+		setOpenState(true);
+	};
 
 	useEffect(() => {
 		const onKeyDown = (event: KeyboardEvent) => {
@@ -51,5 +66,5 @@ export const useCommandPalette = (): {
 		return () => document.removeEventListener('keydown', onKeyDown);
 	}, [open]);
 
-	return {open, setOpen};
+	return {open, start, setOpen, openAt};
 };

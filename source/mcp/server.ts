@@ -746,11 +746,12 @@ export const createMcpServer = () => {
 		'epiq_issue_move',
 		{
 			description:
-				'Move an Epiq issue to another swimlane (parentId is the swimlane id), or many at once with issueIds — one call, an outcome per ticket',
+				'Move an Epiq issue to another swimlane (parentId is the swimlane id), or many at once with issueIds — one call, an outcome per ticket. boardId instead of parentId sends it to another board, into the lane named like its own, else the first',
 			inputSchema: z.object({
 				issueId: z.string().min(1).optional(),
 				issueIds: z.array(z.string().min(1)).min(1).max(200).optional(),
-				parentId: z.string().min(1),
+				parentId: z.string().min(1).optional(),
+				boardId: z.string().min(1).optional(),
 				position: MOVE_POSITION.optional(),
 				repoRoot: z.string().optional(),
 			}),

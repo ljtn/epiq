@@ -304,10 +304,14 @@ export type LogEvolutionForEvent<A extends AppEvent['action']> = Extract<
 // Oldest first, so each line is told only what came before it; shown newest first.
 export const ticketHistory = (events: readonly AppEvent[]): string => {
 	const earlier: LogActionEvolution = new Map();
+	let parent: string | undefined;
 
 	const lines = events.map(event => {
 		const evolution = earlier.get(event.action) ?? [];
-		const line = formatLogLine(event, evolution);
+		const line = formatLogLine(event, evolution, parent);
+
+		const placed = (event.payload as {parent?: unknown} | undefined)?.parent;
+		if (typeof placed === 'string') parent = placed;
 
 		evolution.push(event.payload);
 		earlier.set(event.action, evolution);

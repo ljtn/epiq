@@ -1,4 +1,5 @@
 import {CmdKeywords} from '../../../../lib/command-line/cmd-keywords.js';
+import {namesakeLane} from '../../../../lib/utils/namesake-lane.js';
 import {CommandContext, GuiCommand} from './command.model';
 
 // The reasons a command cannot run, written once: every command that needs a
@@ -156,6 +157,37 @@ export const buildCommandRegistry = (): GuiCommand[] => [
 			if (context.issue && argument) {
 				context.handlers.removeIssueTag(context.issue.id, argument.id);
 			}
+		},
+	},
+	{
+		id: CmdKeywords.TRANSFER,
+		title: 'Move to board',
+		group: 'Ticket',
+		keywords: ['transfer', 'board'],
+		unavailable: context =>
+			needsWritableTicket(context) ??
+			(context.issue?.isClosed ? 'Reopen it first' : null),
+		getArguments: context =>
+			context.boards
+				.filter(
+					board =>
+						!board.readonly &&
+						board.lanes.length > 0 &&
+						board.id !== context.board?.id,
+				)
+				.map(board => ({id: board.id, title: board.title})),
+		getNextArguments: (context, picked) => {
+			const lanes =
+				context.boards.find(board => board.id === picked.id)?.lanes ?? [];
+			const same = namesakeLane(lanes, context.issueLaneTitle);
+
+			// The same-named lane first, where the MCP lands a ticket too.
+			return same
+				? [{...same, hint: 'Same lane'}, ...lanes.filter(lane => lane !== same)]
+				: lanes;
+		},
+		run: (context, argument) => {
+			if (argument) context.handlers.moveToLane(argument.id);
 		},
 	},
 	{

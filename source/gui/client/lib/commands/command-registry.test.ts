@@ -9,6 +9,7 @@ const handlers = (): CommandHandlers => ({
 	openIssue: vi.fn(),
 	closeIssue: vi.fn(),
 	reopenIssue: vi.fn(),
+	moveToLane: vi.fn(),
 	addIssueTag: vi.fn(),
 	removeIssueTag: vi.fn(),
 	setIssueGoal: vi.fn(),
@@ -51,6 +52,8 @@ const context = (overrides: Partial<CommandContext> = {}): CommandContext => ({
 	scrubbing: false,
 	issue: issue(),
 	board: {id: 'board-1', title: 'Default', readonly: false},
+	boards: [],
+	issueLaneTitle: null,
 	tags: [],
 	goals: [],
 	tickets: [],
@@ -173,6 +176,82 @@ describe('the GUI command registry', () => {
 			expect(rank(find(CmdKeywords.SYNC))).toBe(0);
 			expect(rank(find(CmdKeywords.COMMENT))).toBe(1);
 		});
+	});
+
+	it('moves a ticket to a lane on another board, never this one or Closed', () => {
+		const move = find(CmdKeywords.TRANSFER);
+		const lane = (id: string, title: string) => ({id, title});
+		const ctx = context({
+			boards: [
+				{
+					id: 'board-1',
+					title: 'Default',
+					readonly: false,
+					lanes: [lane('a', 'Todo')],
+				},
+				{
+					id: 'board-2',
+					title: 'Product',
+					readonly: false,
+					lanes: [lane('b', 'Inbox'), lane('c', ' doing ')],
+				},
+				{id: 'board-3', title: 'Empty', readonly: false, lanes: []},
+				{
+					id: 'closed',
+					title: 'Closed',
+					readonly: true,
+					lanes: [lane('d', 'x')],
+				},
+			],
+			issueLaneTitle: 'Doing',
+		});
+
+		expect(move.getArguments?.(ctx).map(board => board.id)).toEqual([
+			'board-2',
+		]);
+
+		const lanes = move.getNextArguments?.(ctx, {
+			id: 'board-2',
+			title: 'Product',
+		});
+		expect(lanes?.map(({id, hint}) => [id, hint])).toEqual([
+			['c', 'Same lane'],
+			['b', undefined],
+		]);
+
+		move.run(ctx, {id: 'b', title: 'Inbox'});
+		expect(ctx.handlers.moveToLane).toHaveBeenCalledWith('b');
+	});
+
+	it("lists a board's lanes in order when none shares the ticket's", () => {
+		const ctx = context({
+			boards: [
+				{
+					id: 'board-2',
+					title: 'Product',
+					readonly: false,
+					lanes: [
+						{id: 'b', title: 'Inbox'},
+						{id: 'c', title: 'Doing'},
+					],
+				},
+			],
+			issueLaneTitle: 'Review',
+		});
+
+		expect(
+			find(CmdKeywords.TRANSFER)
+				.getNextArguments?.(ctx, {id: 'board-2', title: 'Product'})
+				.map(lane => lane.id),
+		).toEqual(['b', 'c']);
+	});
+
+	it('holds a move back for a closed ticket', () => {
+		const move = find(CmdKeywords.TRANSFER);
+
+		expect(move.unavailable?.(context({issue: issue({isClosed: true})}))).toBe(
+			'Reopen it first',
+		);
 	});
 
 	it('renames the board on screen', () => {

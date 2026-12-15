@@ -69,7 +69,7 @@ import {
 	getIssueThread,
 	getIssueAssignees,
 } from './issue-projection.js';
-import {boardsEverOnOf} from '../../lib/utils/ticket-boards.js';
+import {boardsEverOnOf, landingLane} from '../../lib/utils/ticket-boards.js';
 import {
 	IssueTargets,
 	IssueRef,
@@ -85,9 +85,11 @@ import {
 import {findWritableIssue, findWritableSwimlane} from './node-targets.js';
 import {goalFields} from './goals.js';
 
+// A lane, or a board the ticket lands on by `landingLane`.
 type MoveIssueInput = ToolInput &
 	IssueTargets & {
-		parentId: string;
+		parentId?: string;
+		boardId?: string;
 		position?: MovePosition;
 	};
 
@@ -552,11 +554,15 @@ const moveOne = (
 	const issueResult = findWritableIssue(id);
 	if (isFail(issueResult)) return issueResult;
 
-	const laneResult = findWritableSwimlane(input.parentId);
+	const laneResult = input.boardId
+		? landingLaneFor(issueResult.value, input.boardId)
+		: findWritableSwimlane(input.parentId ?? '');
 	if (isFail(laneResult)) return laneResult;
 
+	const laneId = laneResult.value.id;
+
 	const rankResult = resolveAndPersistRankForMove(
-		input.parentId,
+		laneId,
 		id,
 		input.position ?? {at: 'end'},
 		actor,
@@ -570,7 +576,7 @@ const moveOne = (
 		action: 'move.node',
 		payload: {
 			id,
-			parent: input.parentId,
+			parent: laneId,
 			rank: rankResult.value,
 		},
 	} satisfies AppEvent<'move.node'>;
@@ -578,11 +584,14 @@ const moveOne = (
 	const results = materializeAndPersistAll([event], stateBranchRoot);
 	if (isFail(results)) return failed(results.message);
 
-	return succeeded('Moved issue', {
-		id,
-		ref: nodeRef(id),
-		parentId: input.parentId,
-	});
+	return succeeded('Moved issue', {id, ref: nodeRef(id), parentId: laneId});
+};
+
+const landingLaneFor = (ticket: Ticket, boardId: string) => {
+	const stateResult = getStateResult();
+	if (isFail(stateResult)) return stateResult;
+
+	return landingLane(stateResult.value.nodes, ticket, boardId);
 };
 
 export function moveIssue(
@@ -620,6 +629,10 @@ export async function moveIssue(
 	const idsResult = targetIds(input);
 	if (isFail(idsResult)) return idsResult;
 
+	if (!input.parentId === !input.boardId) {
+		return failed('Provide one of parentId (a lane) or boardId');
+	}
+
 	// A ticket arriving from another board enters that board's rules too, which
 	// the agent last saw on assume, if at all.
 	const rulesOf = (() => {
@@ -629,13 +642,13 @@ export async function moveIssue(
 		const {nodes} = stateResult.value;
 		const boardOf = (laneId: string | null | undefined) =>
 			laneId ? nodes[laneId]?.parentNodeId : undefined;
-		const targetBoard = boardOf(input.parentId);
+		const targetBoard = input.boardId ?? boardOf(input.parentId);
 		const crossesBoard = idsResult.value.some(
 			id => boardOf(nodes[id]?.parentNodeId) !== targetBoard,
 		);
 
 		return () => ({
-			...laneDescriptionOf(input.parentId),
+			...(input.parentId ? laneDescriptionOf(input.parentId) : {}),
 			...(crossesBoard ? boardDescriptionOf(targetBoard) : {}),
 		});
 	})();

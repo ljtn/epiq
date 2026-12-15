@@ -1,8 +1,19 @@
 // Which boards a ticket has stood on, from its own history and its lanes'.
 
 import {parentsEver} from '../board/node-history.js';
-import {Ticket} from '../model/context.model.js';
+import {CLOSED_SWIMLANE_ID} from '../board/static-ids.js';
+import {
+	AnyContext,
+	isBoardNode,
+	isSwimlaneNode,
+	Swimlane,
+	Ticket,
+} from '../model/context.model.js';
+import {NavNode} from '../model/navigation-node.model.js';
+import {failed, Result, succeeded} from '../model/result-types.js';
+import {orderChildrenOf} from '../repository/children.js';
 import {nodeRepo} from '../repository/node-repo.js';
+import {namesakeLane} from './namesake-lane.js';
 
 // Every board a lane has hung off, since lanes move between boards too.
 const boardsEverUnder = (laneId: string): string[] => {
@@ -23,4 +34,38 @@ export const boardsEverOnOf = (ticket: Ticket): string[] => {
 	}
 
 	return [...boards];
+};
+
+/**
+ * Where a ticket sent to another board lands: the lane named like its own,
+ * else the board's first writable lane.
+ */
+export const landingLane = (
+	nodes: Record<string, NavNode<AnyContext>>,
+	ticket: Ticket,
+	boardId: string,
+): Result<Swimlane> => {
+	const board = nodes[boardId];
+	if (!board || board.isDeleted || !isBoardNode(board)) {
+		return failed('Board not found');
+	}
+	if (board.readonly) return failed('Board is readonly');
+
+	if (ticket.parentNodeId === CLOSED_SWIMLANE_ID) {
+		return failed('Ticket is closed: reopen it first');
+	}
+
+	const current = ticket.parentNodeId ? nodes[ticket.parentNodeId] : undefined;
+	if (current?.parentNodeId === boardId) {
+		return failed('Ticket is already on that board');
+	}
+
+	const lanes = orderChildrenOf(nodes, boardId).filter(
+		(node): node is Swimlane => isSwimlaneNode(node) && !node.readonly,
+	);
+	const lane = namesakeLane(lanes, current?.title) ?? lanes[0];
+
+	return lane
+		? succeeded('Found landing lane', lane)
+		: failed('Board has no lanes');
 };

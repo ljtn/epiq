@@ -37,6 +37,15 @@ export type CommandContext = {
 	issue: GuiIssue | null;
 	// The board on screen, which is the one a board command acts on.
 	board: {id: string; title: string; readonly: boolean} | null;
+	// Lanes a ticket can be moved into: not readonly.
+	boards: {
+		id: string;
+		title: string;
+		readonly: boolean;
+		lanes: {id: string; title: string}[];
+	}[];
+	// The open ticket's lane, which a move to another board offers first.
+	issueLaneTitle: string | null;
 	tags: GuiTag[];
 	goals: GuiGoal[];
 	// Every ticket in every board, for the project-wide search.
@@ -50,6 +59,8 @@ export type CommandHandlers = {
 	openIssue: (issueId: string, boardRef: string) => void;
 	closeIssue: (issueId: string) => void;
 	reopenIssue: (issueId: string) => void;
+	// The picked tickets, or the open one.
+	moveToLane: (laneId: string) => void;
 	addIssueTag: (issueId: string, tagName: string) => void;
 	removeIssueTag: (issueId: string, tagId: string) => void;
 	// A goal's id, or the name of one to find or make; null takes it out.
@@ -85,6 +96,11 @@ export type GuiCommand = {
 	// Only on the commands that take one. The palette pushes a second step over
 	// what this returns.
 	getArguments?: (context: CommandContext) => CommandArgument[];
+	// A third step, over what the second one picked; `run` gets this one's pick.
+	getNextArguments?: (
+		context: CommandContext,
+		picked: CommandArgument,
+	) => CommandArgument[];
 	// For an argument that need not exist yet, like a new tag. Null where the
 	// query is not usable.
 	freeTextArgument?: (query: string) => CommandArgument | null;

@@ -44,6 +44,7 @@ export const BulkDetails = ({
 	onRemoveAssignee,
 	onCloseIssues,
 	onReopenIssues,
+	onMoveIssues,
 	onClear,
 }: {
 	dock: AsideDock;
@@ -60,6 +61,7 @@ export const BulkDetails = ({
 	onRemoveAssignee: (assigneeId: string) => void;
 	onCloseIssues: () => void;
 	onReopenIssues: () => void;
+	onMoveIssues?: () => void;
 	onClear: () => void;
 }) => {
 	const total = issues.length;
@@ -206,6 +208,12 @@ export const BulkDetails = ({
 
 			<Section title="Actions">
 				<ChipRow>
+					{openCount > 0 && onMoveIssues && (
+						<Button testId="bulk-move-to-board" onClick={onMoveIssues}>
+							Move to board
+						</Button>
+					)}
+
 					{openCount > 0 && (
 						<Button onClick={onCloseIssues}>
 							Close {openCount} {ticketWord(openCount)}

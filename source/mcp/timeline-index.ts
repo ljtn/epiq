@@ -42,12 +42,12 @@ export type EventTimelineEntry = {
 	laneBefore: string | null;
 };
 
-// Each node's parent before an event's move, keyed by event id: tells a lane
-// change from a reorder. Over the whole log, since the context precedes the window.
-const buildPreviousParentIndex = (
-	events: AppEvent[],
-): Map<string, string | undefined> => {
+// Per move event: the node's parent before it, telling a lane change from a
+// reorder, and the board it entered if it crossed one. Over the whole log,
+// since the context precedes the window.
+const buildPreviousParentIndex = (events: AppEvent[]) => {
 	const previousParent = new Map<string, string | undefined>();
+	const boardEntered = new Map<string, string>();
 	const parentByNode = new Map<string, string>();
 
 	for (const event of events) {
@@ -56,7 +56,14 @@ const buildPreviousParentIndex = (
 		if (!payload?.id || !payload.parent) continue;
 
 		if (event.action === 'move.node') {
-			previousParent.set(event.id, parentByNode.get(payload.id));
+			const before = parentByNode.get(payload.id);
+			previousParent.set(event.id, before);
+
+			const fromBoard = before ? parentByNode.get(before) : undefined;
+			const toBoard = parentByNode.get(payload.parent);
+			if (fromBoard && toBoard && fromBoard !== toBoard) {
+				boardEntered.set(event.id, toBoard);
+			}
 		}
 
 		// Creations seed it and moves update it, so the next move reads where
@@ -64,7 +71,7 @@ const buildPreviousParentIndex = (
 		parentByNode.set(payload.id, payload.parent);
 	}
 
-	return previousParent;
+	return {previousParent, boardEntered};
 };
 
 // Which tag an event is about. Tagging a ticket names it as `tag`; deleting or
@@ -271,6 +278,7 @@ const describeTimelineEvent = (
 	event: AppEvent,
 	names: ReadonlyMap<string, string>,
 	previousParents: Map<string, string | undefined>,
+	boardEntered: Map<string, string>,
 	issue: string | null,
 	subject: Subject | null,
 ): string => {
@@ -322,6 +330,9 @@ const describeTimelineEvent = (
 		const moved = issue ? `${nodeRef(issue)} moved` : 'Moved';
 
 		if (!lane) return issue ? moved : action;
+
+		const board = names.get(boardEntered.get(event.id) ?? '');
+		if (board) return `${moved} to ${lane} on ${board}`;
 
 		return previousParents.get(event.id) === payload.parent
 			? `${moved} within ${lane}`
@@ -467,7 +478,8 @@ export const buildTimelineEntries = (
 ): TimelineEntry[] => {
 	// The log's own naming events win over file names.
 	const names = new Map([...fileNames, ...projectLogNames(events).byId]);
-	const previousParents = buildPreviousParentIndex(events);
+	const {previousParent: previousParents, boardEntered} =
+		buildPreviousParentIndex(events);
 	const issueIndex = buildIssueIndex(events);
 	const issues = events.map(event => issueOf(event, issueIndex));
 	const subjects = subjectsForEvents(events);
@@ -494,6 +506,7 @@ export const buildTimelineEntries = (
 							event,
 							names,
 							previousParents,
+							boardEntered,
 							issues[index] ?? null,
 							subjects[index] ?? null,
 						),

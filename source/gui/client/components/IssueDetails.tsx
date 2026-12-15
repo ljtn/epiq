@@ -282,6 +282,7 @@ export const IssueDetails = ({
 	onRemoveAssignee,
 	onCloseIssue,
 	onReopenIssue,
+	onMoveToBoard,
 	onAddComment,
 	onDeleteComment,
 	onEditComment,
@@ -340,6 +341,8 @@ export const IssueDetails = ({
 	onRemoveAssignee: (issueId: string, assigneeId: string) => void;
 	onCloseIssue: (issueId: string) => void;
 	onReopenIssue: (issueId: string) => void;
+	// Absent with no other board to go to.
+	onMoveToBoard?: () => void;
 	onAddComment?: (issueId: string, body: string) => void;
 	onDeleteComment?: (issueId: string, commentId: string) => void;
 	onEditComment?: (issueId: string, commentId: string, body: string) => void;
@@ -869,9 +872,16 @@ export const IssueDetails = ({
 										Reopen ticket
 									</Button>
 								) : (
-									<Button onClick={() => onCloseIssue(issue.id)}>
-										Close ticket
-									</Button>
+									<div style={{display: 'flex', gap: 8}}>
+										{onMoveToBoard && (
+											<Button testId="move-to-board" onClick={onMoveToBoard}>
+												Move to board
+											</Button>
+										)}
+										<Button onClick={() => onCloseIssue(issue.id)}>
+											Close ticket
+										</Button>
+									</div>
 								))
 							}
 						>

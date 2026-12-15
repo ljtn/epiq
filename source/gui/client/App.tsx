@@ -64,6 +64,7 @@ import {CommandPalette} from './components/CommandPalette';
 import {buildCommandRegistry} from './lib/commands/command-registry';
 import {useRecentCommands} from './lib/commands/command-recents';
 import {useCommandPalette} from './lib/use-command-palette';
+import {CmdKeywords} from '../../lib/command-line/cmd-keywords.js';
 import {applySelectionPatch, writeSelectionParams} from './lib/board-selection';
 import {showsGoalStrip} from './lib/goal-strip';
 import {moveIssue} from './lib/gui-move-issue';
@@ -1816,6 +1817,19 @@ export const App = () => {
 					readonly: selectedBoard.readonly,
 			  }
 			: null,
+		boards: (state?.boards ?? []).map(({id, title, readonly, swimlanes}) => ({
+			id,
+			title,
+			readonly,
+			lanes: swimlanes
+				.filter(lane => !lane.readonly)
+				.map(lane => ({id: lane.id, title: lane.title})),
+		})),
+		issueLaneTitle:
+			state?.boards
+				.flatMap(board => board.swimlanes)
+				.find(lane => lane.issues.some(issue => issue.id === selectedIssue?.id))
+				?.title ?? null,
 		tags: state?.tags ?? [],
 		goals: state?.goals ?? [],
 		tickets: searchableTickets,
@@ -1839,6 +1853,14 @@ export const App = () => {
 				openIssueTab(id, 'overview', boardRef),
 			closeIssue,
 			reopenIssue,
+			moveToLane: (laneId: string) => {
+				const moving = (
+					pickedIssues.length ? pickedIssues : [selectedIssue]
+				).flatMap(issue => (issue && !issue.isClosed ? [issue.id] : []));
+				moveIssue(state, setState, send)(moving, laneId, 'end');
+				clearPicked();
+				closeIssueDetails();
+			},
 			addIssueTag,
 			removeIssueTag,
 			setIssueGoal,
@@ -1857,6 +1879,13 @@ export const App = () => {
 			toggleDenseTitleLines: cardDensity.toggleTitleLines,
 		},
 	};
+
+	// Only where there is another board to go to.
+	const openMoveToBoard = commands
+		.find(command => command.id === CmdKeywords.TRANSFER)
+		?.getArguments?.(commandContext).length
+		? () => commandPalette.openAt(CmdKeywords.TRANSFER)
+		: undefined;
 
 	// A dead socket makes the board readonly, as mid-scrub. Not before the first
 	// state, or every first paint would freeze.
@@ -2480,6 +2509,7 @@ export const App = () => {
 										}
 										clearPicked();
 									}}
+									onMoveIssues={openMoveToBoard}
 									onReopenIssues={() => {
 										for (const issue of pickedIssues) {
 											if (issue.isClosed) reopenIssue(issue.id);
@@ -2607,6 +2637,7 @@ export const App = () => {
 											: null
 									}
 									onReopenIssue={reopenIssue}
+									onMoveToBoard={openMoveToBoard}
 									onCloseIssue={closeIssue}
 									knownTags={state.tags ?? []}
 									knownAssignees={contributors}
@@ -2795,6 +2826,9 @@ export const App = () => {
 							<CommandPalette
 								commands={commands}
 								context={commandContext}
+								start={commands.find(
+									command => command.id === commandPalette.start,
+								)}
 								recentIds={recentCommands.ids}
 								onRun={command => recentCommands.remember(command.id)}
 								onClose={() => commandPalette.setOpen(false)}
