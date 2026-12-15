@@ -177,13 +177,14 @@ describe('the GUI command registry', () => {
 		});
 	});
 
-	it('moves a ticket to another writable board, never this one or Closed', () => {
+	it('moves a ticket to another board with a lane, never this one or Closed', () => {
 		const move = find(CmdKeywords.TRANSFER);
 		const ctx = context({
 			boards: [
-				{id: 'board-1', title: 'Default', readonly: false},
-				{id: 'board-2', title: 'Product', readonly: false},
-				{id: 'closed', title: 'Closed', readonly: true},
+				{id: 'board-1', title: 'Default', readonly: false, hasLanes: true},
+				{id: 'board-2', title: 'Product', readonly: false, hasLanes: true},
+				{id: 'board-3', title: 'Empty', readonly: false, hasLanes: false},
+				{id: 'closed', title: 'Closed', readonly: true, hasLanes: true},
 			],
 		});
 

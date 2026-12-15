@@ -37,7 +37,7 @@ export type CommandContext = {
 	issue: GuiIssue | null;
 	// The board on screen, which is the one a board command acts on.
 	board: {id: string; title: string; readonly: boolean} | null;
-	boards: {id: string; title: string; readonly: boolean}[];
+	boards: {id: string; title: string; readonly: boolean; hasLanes: boolean}[];
 	tags: GuiTag[];
 	goals: GuiGoal[];
 	// Every ticket in every board, for the project-wide search.

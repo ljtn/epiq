@@ -1,4 +1,3 @@
-import {isBoardNode} from '../model/context.model.js';
 import {MIN_AUTO_SYNC_INTERVAL_MS} from '../config/auto-sync-interval.js';
 import {listRecentProjects} from '../config/recent-projects.js';
 import {isFail} from '../model/result-types.js';
@@ -9,6 +8,7 @@ import {
 import {AppState} from '../model/app-state.model.js';
 import {
 	AnyContext,
+	isBoardNode,
 	isSwimlaneNode,
 	isTicketNode,
 	NavNodeCtx,
@@ -360,8 +360,12 @@ const getAvailableBaseCommands = ({
 			return Boolean(ticket && getTicketGoal(ticket));
 		}
 
+		// On a card in a lane: from inside the ticket it would leave the view behind.
 		if (command === CmdKeywords.TRANSFER) {
-			return Boolean(ticket) && transferBoardNames().length > 0;
+			return (
+				Boolean(selectedNode && isTicketNode(selectedNode)) &&
+				transferBoardNames().length > 0
+			);
 		}
 
 		if (command === CmdKeywords.RULE) {

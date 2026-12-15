@@ -168,7 +168,10 @@ export const buildCommandRegistry = (): GuiCommand[] => [
 			(context.issue?.isClosed ? 'Reopen it first' : null),
 		getArguments: context =>
 			context.boards
-				.filter(board => !board.readonly && board.id !== context.board?.id)
+				.filter(
+					board =>
+						!board.readonly && board.hasLanes && board.id !== context.board?.id,
+				)
 				.map(board => ({id: board.id, title: board.title})),
 		run: (context, argument) => {
 			if (argument) context.handlers.moveToBoard(argument.id);

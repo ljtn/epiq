@@ -560,12 +560,11 @@ const moveOne = (
 	if (isFail(laneResult)) return laneResult;
 
 	const laneId = laneResult.value.id;
-	const position = input.boardId ? {at: 'end' as const} : input.position;
 
 	const rankResult = resolveAndPersistRankForMove(
 		laneId,
 		id,
-		position ?? {at: 'end'},
+		input.position ?? {at: 'end'},
 		actor,
 		stateBranchRoot,
 	);
@@ -631,7 +630,7 @@ export async function moveIssue(
 	if (isFail(idsResult)) return idsResult;
 
 	if (!input.parentId === !input.boardId) {
-		return failed('Provide parentId (a lane) or boardId, not both');
+		return failed('Provide one of parentId (a lane) or boardId');
 	}
 
 	// A ticket arriving from another board enters that board's rules too, which

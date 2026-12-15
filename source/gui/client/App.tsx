@@ -1817,10 +1817,11 @@ export const App = () => {
 					readonly: selectedBoard.readonly,
 			  }
 			: null,
-		boards: (state?.boards ?? []).map(({id, title, readonly}) => ({
+		boards: (state?.boards ?? []).map(({id, title, readonly, swimlanes}) => ({
 			id,
 			title,
 			readonly,
+			hasLanes: swimlanes.some(lane => !lane.readonly),
 		})),
 		tags: state?.tags ?? [],
 		goals: state?.goals ?? [],

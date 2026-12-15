@@ -42,10 +42,9 @@ export type EventTimelineEntry = {
 	laneBefore: string | null;
 };
 
-// Each node's parent before an event's move, keyed by event id: tells a lane
-// change from a reorder. Over the whole log, since the context precedes the window.
-// Each move's previous parent, and the board a move into another board's lane
-// arrived on, by event id.
+// Per move event: the node's parent before it, telling a lane change from a
+// reorder, and the board it entered if it crossed one. Over the whole log,
+// since the context precedes the window.
 const buildPreviousParentIndex = (events: AppEvent[]) => {
 	const previousParent = new Map<string, string | undefined>();
 	const boardEntered = new Map<string, string>();
