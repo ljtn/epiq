@@ -26,12 +26,15 @@ const MAX_MATCHES = 50;
 export const CommandPalette = ({
 	commands,
 	context,
+	start,
 	recentIds,
 	onRun,
 	onClose,
 }: {
 	commands: GuiCommand[];
 	context: CommandContext;
+	// Opened at this command's arguments, and closed rather than backed out of.
+	start?: GuiCommand;
 	recentIds: readonly string[];
 	// Told what ran, so the caller can remember it. Fired for the command, not
 	// for the argument: what you reach for again is "add a tag", not "add gui".
@@ -39,7 +42,14 @@ export const CommandPalette = ({
 	onClose: () => void;
 }) => {
 	const [query, setQuery] = useState('');
-	const [step, setStep] = useState<ArgumentStep | null>(null);
+	const [step, setStep] = useState<ArgumentStep | null>(() =>
+		start
+			? {command: start, options: start.getArguments?.(context) ?? []}
+			: null,
+	);
+
+	const back = () =>
+		step?.back ? setStep(step.back) : start ? onClose() : setStep(null);
 	const [selected, setSelected] = useState(0);
 	const inputRef = useRef<HTMLInputElement>(null);
 	const listRef = useRef<HTMLDivElement>(null);
@@ -145,7 +155,7 @@ export const CommandPalette = ({
 			event.preventDefault();
 			// Out of the argument list first, out of the palette second — Escape
 			// undoes one step at a time.
-			return step ? setStep(step.back ?? null) : onClose();
+			return step ? back() : onClose();
 		}
 
 		if (event.key === 'ArrowDown' || (event.key === 'n' && event.ctrlKey)) {
@@ -167,7 +177,7 @@ export const CommandPalette = ({
 		// is where a reader's finger already is.
 		if (event.key === 'Backspace' && step && query === '') {
 			event.preventDefault();
-			return setStep(step.back ?? null);
+			return back();
 		}
 	};
 

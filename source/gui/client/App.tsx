@@ -64,6 +64,7 @@ import {CommandPalette} from './components/CommandPalette';
 import {buildCommandRegistry} from './lib/commands/command-registry';
 import {useRecentCommands} from './lib/commands/command-recents';
 import {useCommandPalette} from './lib/use-command-palette';
+import {CmdKeywords} from '../../lib/command-line/cmd-keywords.js';
 import {applySelectionPatch, writeSelectionParams} from './lib/board-selection';
 import {showsGoalStrip} from './lib/goal-strip';
 import {moveIssue} from './lib/gui-move-issue';
@@ -1879,6 +1880,13 @@ export const App = () => {
 		},
 	};
 
+	// Only where there is another board to go to.
+	const openMoveToBoard = commands
+		.find(command => command.id === CmdKeywords.TRANSFER)
+		?.getArguments?.(commandContext).length
+		? () => commandPalette.openAt(CmdKeywords.TRANSFER)
+		: undefined;
+
 	// A dead socket makes the board readonly, as mid-scrub. Not before the first
 	// state, or every first paint would freeze.
 	const offline = !connected && state !== null;
@@ -2501,6 +2509,7 @@ export const App = () => {
 										}
 										clearPicked();
 									}}
+									onMoveIssues={openMoveToBoard}
 									onReopenIssues={() => {
 										for (const issue of pickedIssues) {
 											if (issue.isClosed) reopenIssue(issue.id);
@@ -2628,6 +2637,7 @@ export const App = () => {
 											: null
 									}
 									onReopenIssue={reopenIssue}
+									onMoveToBoard={openMoveToBoard}
 									onCloseIssue={closeIssue}
 									knownTags={state.tags ?? []}
 									knownAssignees={contributors}
@@ -2816,6 +2826,9 @@ export const App = () => {
 							<CommandPalette
 								commands={commands}
 								context={commandContext}
+								start={commands.find(
+									command => command.id === commandPalette.start,
+								)}
 								recentIds={recentCommands.ids}
 								onRun={command => recentCommands.remember(command.id)}
 								onClose={() => commandPalette.setOpen(false)}
