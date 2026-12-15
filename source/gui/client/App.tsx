@@ -1438,7 +1438,6 @@ export const App = () => {
 		removeIssueAssignee,
 		closeIssue,
 		reopenIssue,
-		moveIssueToBoard,
 		addIssueComment,
 		deleteIssueComment,
 		editIssueComment,
@@ -1821,8 +1820,15 @@ export const App = () => {
 			id,
 			title,
 			readonly,
-			hasLanes: swimlanes.some(lane => !lane.readonly),
+			lanes: swimlanes
+				.filter(lane => !lane.readonly)
+				.map(lane => ({id: lane.id, title: lane.title})),
 		})),
+		issueLaneTitle:
+			state?.boards
+				.flatMap(board => board.swimlanes)
+				.find(lane => lane.issues.some(issue => issue.id === selectedIssue?.id))
+				?.title ?? null,
 		tags: state?.tags ?? [],
 		goals: state?.goals ?? [],
 		tickets: searchableTickets,
@@ -1846,11 +1852,11 @@ export const App = () => {
 				openIssueTab(id, 'overview', boardRef),
 			closeIssue,
 			reopenIssue,
-			moveToBoard: (boardId: string) => {
-				const moving = pickedIssues.length ? pickedIssues : [selectedIssue];
-				for (const issue of moving) {
-					if (issue && !issue.isClosed) moveIssueToBoard(issue.id, boardId);
-				}
+			moveToLane: (laneId: string) => {
+				const moving = (
+					pickedIssues.length ? pickedIssues : [selectedIssue]
+				).flatMap(issue => (issue && !issue.isClosed ? [issue.id] : []));
+				moveIssue(state, setState, send)(moving, laneId, 'end');
 				clearPicked();
 				closeIssueDetails();
 			},

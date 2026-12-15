@@ -170,11 +170,26 @@ export const buildCommandRegistry = (): GuiCommand[] => [
 			context.boards
 				.filter(
 					board =>
-						!board.readonly && board.hasLanes && board.id !== context.board?.id,
+						!board.readonly &&
+						board.lanes.length > 0 &&
+						board.id !== context.board?.id,
 				)
 				.map(board => ({id: board.id, title: board.title})),
+		getNextArguments: (context, picked) => {
+			const lanes =
+				context.boards.find(board => board.id === picked.id)?.lanes ?? [];
+			const namesake = context.issueLaneTitle?.trim().toLowerCase();
+			const same = lanes.find(
+				lane => lane.title.trim().toLowerCase() === namesake,
+			);
+
+			// The same-named lane first, where the MCP lands a ticket too.
+			return same
+				? [{...same, hint: 'Same lane'}, ...lanes.filter(lane => lane !== same)]
+				: lanes;
+		},
 		run: (context, argument) => {
-			if (argument) context.handlers.moveToBoard(argument.id);
+			if (argument) context.handlers.moveToLane(argument.id);
 		},
 	},
 	{

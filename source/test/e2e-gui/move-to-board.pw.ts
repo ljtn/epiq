@@ -8,7 +8,7 @@ const card = (page: Page, title: string) =>
 
 const palette = (page: Page) => page.getByTestId('command-palette');
 
-test('the palette moves the open ticket to another board', async ({
+test('the palette moves the open ticket to a lane on another board', async ({
 	page,
 	appUrl,
 	pageErrors,
@@ -19,10 +19,12 @@ test('the palette moves the open ticket to another board', async ({
 	// A board made by `:new board` has no lanes, and a ticket needs one to land in.
 	const stamp = Date.now();
 	await switchToBoard(page, 'QA');
-	await page.getByTestId('add-swimlane').click();
-	await page.getByPlaceholder('swimlane name').fill(`Arrivals ${stamp}`);
-	await page.getByPlaceholder('swimlane name').press('Enter');
-	await expect(page.getByText(`Arrivals ${stamp}`)).toBeVisible();
+	for (const lane of [`Arrivals ${stamp}`, `Parked ${stamp}`]) {
+		await page.getByTestId('add-swimlane').click();
+		await page.getByPlaceholder('swimlane name').fill(lane);
+		await page.getByPlaceholder('swimlane name').press('Enter');
+		await expect(page.getByText(lane)).toBeVisible();
+	}
 	await switchToBoard(page, 'Default');
 
 	const title = `Travels ${stamp}`;
@@ -43,11 +45,27 @@ test('the palette moves the open ticket to another board', async ({
 	await page.keyboard.type('QA');
 	await page.keyboard.press('Enter');
 
+	// Then the lane, from that board's own.
+	await expect(palette(page)).toContainText('Move to board › QA');
+	await expect(
+		palette(page)
+			.getByRole('option')
+			.filter({hasText: `Parked ${stamp}`}),
+	).toHaveCount(1);
+	await page.keyboard.type(`Parked ${stamp}`);
+	await page.keyboard.press('Enter');
+
 	await expect(palette(page)).toBeHidden();
 	await expect(card(page, title)).toHaveCount(0);
 
 	await switchToBoard(page, 'QA');
 	await expect(card(page, title)).toBeVisible();
+	await expect(
+		page.getByTestId('swimlane-handle').filter({hasText: `Parked ${stamp}`}),
+	).toContainText('(1)');
+	await expect(
+		page.getByTestId('swimlane-handle').filter({hasText: `Arrivals ${stamp}`}),
+	).toContainText('(0)');
 
 	expect(pageErrors).toEqual([]);
 });

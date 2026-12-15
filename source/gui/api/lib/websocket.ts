@@ -1171,18 +1171,6 @@ export const setupWebsocket = (
 					);
 				}
 
-				if (type === 'issue:move:board') {
-					const result = await moveIssue({...message.payload, repoRoot});
-
-					return sendMutationResult(
-						socket,
-						repoRoot,
-						onStateChanged,
-						'issue:move:board:result',
-						result,
-					);
-				}
-
 				if (type === 'issue:close') {
 					const result = await closeIssue({
 						repoRoot,

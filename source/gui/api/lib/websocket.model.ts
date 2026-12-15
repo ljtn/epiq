@@ -77,7 +77,6 @@ export type GuiMessage =
 				position?: MovePosition;
 			};
 	  }
-	| {type: 'issue:move:board'; payload: {issueId: string; boardId: string}}
 	| {type: 'issue:close'; payload: {issueId: string}}
 	| {type: 'issue:reopen'; payload: {issueId: string}}
 	| {type: 'issue:comment:add'; payload: {issueId: string; body: string}}

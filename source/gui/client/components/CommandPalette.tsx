@@ -9,9 +9,14 @@ import {
 } from '../lib/commands/command.model';
 import {CommandPaletteRow} from './CommandPaletteRow';
 
-// The second step of a two-stage command. Held, so a board update can't swap
-// the list mid-choice.
-type ArgumentStep = {command: GuiCommand; options: CommandArgument[]};
+// An argument list of a command. Held, so a board update can't swap the list
+// mid-choice; `back` is the list `picked` came from.
+type ArgumentStep = {
+	command: GuiCommand;
+	options: CommandArgument[];
+	picked?: CommandArgument;
+	back?: ArgumentStep;
+};
 
 const MAX_ROWS = 8;
 
@@ -96,7 +101,23 @@ export const CommandPalette = ({
 		if (!match) return;
 
 		if (step) {
-			step.command.run(context, match.item as CommandArgument);
+			const argument = match.item as CommandArgument;
+			const next = step.picked
+				? undefined
+				: step.command.getNextArguments?.(context, argument);
+
+			if (next) {
+				setStep({
+					command: step.command,
+					options: next,
+					picked: argument,
+					back: step,
+				});
+				setQuery('');
+				return;
+			}
+
+			step.command.run(context, argument);
 			onRun(step.command);
 			onClose();
 			return;
@@ -124,7 +145,7 @@ export const CommandPalette = ({
 			event.preventDefault();
 			// Out of the argument list first, out of the palette second — Escape
 			// undoes one step at a time.
-			return step ? setStep(null) : onClose();
+			return step ? setStep(step.back ?? null) : onClose();
 		}
 
 		if (event.key === 'ArrowDown' || (event.key === 'n' && event.ctrlKey)) {
@@ -146,7 +167,7 @@ export const CommandPalette = ({
 		// is where a reader's finger already is.
 		if (event.key === 'Backspace' && step && query === '') {
 			event.preventDefault();
-			return setStep(null);
+			return setStep(step.back ?? null);
 		}
 	};
 
@@ -200,7 +221,9 @@ export const CommandPalette = ({
 								flexShrink: 0,
 							}}
 						>
-							{step.command.title}
+							{step.picked
+								? `${step.command.title} › ${step.picked.title}`
+								: step.command.title}
 						</span>
 					)}
 
@@ -257,7 +280,10 @@ export const CommandPalette = ({
 								reason={asCommand?.unavailable(context)}
 								hint={asArgument?.hint}
 								color={asArgument?.color}
-								hasArguments={Boolean(asCommand?.getArguments)}
+								hasArguments={Boolean(
+									asCommand?.getArguments ??
+										(step && !step.picked && step.command.getNextArguments),
+								)}
 								selected={index === selected}
 								onHover={() => setSelected(index)}
 								onRun={() => runMatch(index)}
