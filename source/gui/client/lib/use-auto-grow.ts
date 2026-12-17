@@ -15,11 +15,21 @@ export const useAutoGrow = (
 		// A hidden box measures nothing; it keeps the height it was shown at.
 		if (!active || !el || el.getClientRects().length === 0) return;
 
+		// Measuring collapses the field. Its parent keeps its height meanwhile, or
+		// whatever scrolls around them gets shorter and is clamped off its end;
+		// only some browsers' scroll anchoring undoes that.
+		const parent = el.parentElement;
+		const parentMinHeight = parent?.style.minHeight ?? '';
+		if (parent) {
+			parent.style.minHeight = `${parent.getBoundingClientRect().height}px`;
+		}
+
 		el.style.height = 'auto';
 		const content = el.scrollHeight;
 
 		const capped = maxHeight !== undefined && content > maxHeight;
 		el.style.height = `${capped ? maxHeight : content}px`;
 		el.style.overflowY = capped ? 'auto' : 'hidden';
+		if (parent) parent.style.minHeight = parentMinHeight;
 	}, [ref, value, active, maxHeight]);
 };

@@ -143,3 +143,113 @@ test('the composer and tabs stay in view over a scrolled thread', async ({
 
 	expect(pageErrors).toEqual([]);
 });
+
+const SCROLLER = `document.querySelector('[data-testid="tab-scroll"]')`;
+
+const scrollTopOf = (page: Page) =>
+	page.evaluate<number>(`${SCROLLER}.scrollTop`);
+
+// Chromium's scroll anchoring hides a clamped scroll; Firefox's does not.
+const withoutScrollAnchoring = (page: Page) =>
+	page.addStyleTag({content: '* { overflow-anchor: none !important; }'});
+
+// Two frames: scroll events and the resize observer have both had their turn.
+const settle = (page: Page) =>
+	page.evaluate(
+		`new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)))`,
+	);
+
+const gapBelow = async (page: Page) => {
+	await settle(page);
+
+	return page.evaluate<number>(
+		`(({scrollHeight, scrollTop, clientHeight}) => scrollHeight - scrollTop - clientHeight)(${SCROLLER})`,
+	);
+};
+
+// Measuring the field collapses it for a moment, which must not move the thread.
+test('the newest comment stays in view while a reply grows', async ({
+	page,
+	pageErrors,
+}) => {
+	const prefix = `Thread typing ${Date.now()}`;
+	await addTicket(page, prefix);
+	await page.getByRole('button', {name: /^Comments/}).click();
+	await postLongThread(page, prefix);
+	await withoutScrollAnchoring(page);
+	expect(await gapBelow(page)).toBeLessThanOrEqual(1);
+
+	const composer = page.getByTestId('comment-composer');
+	await composer.click();
+	for (const key of ['a', 'Enter', 'b', 'Enter', 'c', 'Enter', 'd', 'e', 'f']) {
+		await composer.press(key);
+		expect(await gapBelow(page), `after ${key}`).toBeLessThanOrEqual(1);
+	}
+
+	// Several lines at once, then typing on past the composer's full height.
+	await composer.fill('line\n'.repeat(8));
+	expect(await gapBelow(page)).toBeLessThanOrEqual(1);
+	await composer.fill('line\n'.repeat(20));
+	await composer.press('g');
+	expect(await gapBelow(page)).toBeLessThanOrEqual(1);
+
+	// And back down to an empty field.
+	await composer.fill('');
+	expect(await gapBelow(page)).toBeLessThanOrEqual(1);
+
+	expect(pageErrors).toEqual([]);
+});
+
+test('typing a reply does not move a thread scrolled up to read', async ({
+	page,
+	pageErrors,
+}) => {
+	const prefix = `Thread reading ${Date.now()}`;
+	await addTicket(page, prefix);
+	await page.getByRole('button', {name: /^Comments/}).click();
+	await postLongThread(page, prefix);
+	await withoutScrollAnchoring(page);
+
+	const composer = page.getByTestId('comment-composer');
+	await composer.fill('line\n'.repeat(5));
+	await settle(page);
+
+	// Just off the end, where the collapse reaches, and well up the thread.
+	for (const up of [40, 400]) {
+		await page.evaluate(
+			`${SCROLLER}.scrollTop = ${SCROLLER}.scrollHeight - ${SCROLLER}.clientHeight - ${up}`,
+		);
+		await settle(page);
+		const before = await scrollTopOf(page);
+		for (const key of ['a', 'b', 'Enter', 'c']) {
+			await composer.press(key);
+			await settle(page);
+			expect(await scrollTopOf(page), `${up} up, ${key}`).toBe(before);
+		}
+	}
+
+	expect(pageErrors).toEqual([]);
+});
+
+// A comment landing in the same frame as a scroll is not the reader leaving.
+test('a thread growing as it scrolls is still followed', async ({
+	page,
+	pageErrors,
+}) => {
+	const prefix = `Thread racing ${Date.now()}`;
+	await addTicket(page, prefix);
+	await page.getByRole('button', {name: /^Comments/}).click();
+	await postLongThread(page, prefix);
+	await withoutScrollAnchoring(page);
+	expect(await gapBelow(page)).toBeLessThanOrEqual(1);
+
+	await page.evaluate(`(() => {
+		${SCROLLER}.scrollTop -= 2;
+		const late = document.createElement('div');
+		late.style.height = '500px';
+		document.querySelector('[data-testid="composer-strip"]').before(late);
+	})()`);
+	expect(await gapBelow(page)).toBeLessThanOrEqual(1);
+
+	expect(pageErrors).toEqual([]);
+});
