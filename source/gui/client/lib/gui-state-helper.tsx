@@ -1,5 +1,6 @@
 import {
 	GuiState,
+	GuiBoard,
 	GuiIssue,
 	GuiSwimlane,
 	GuiTimeTravelStatus,
@@ -54,6 +55,15 @@ export const findIssue = (
 
 export const findBoard = (state: GuiState, boardRefOrId: string) =>
 	findByRefOrId(state.boards, boardRefOrId);
+
+// The board whose lanes hold the ticket now, not every board it has lived on.
+export const boardOfIssue = (boards: readonly GuiBoard[], issueId: string) =>
+	boards.find(board =>
+		board.swimlanes.some(swimlane =>
+			swimlane.issues.some(issue => issue.id === issueId),
+		),
+	) ?? null;
+
 // The swimlane counterpart. Rename passes a changed title, delete returns null
 // and the lane is dropped — both applied optimistically
 export const updateSwimlaneInGuiState = (

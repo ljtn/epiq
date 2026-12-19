@@ -75,6 +75,7 @@ import {nodeRef} from '../../lib/utils/node-ref.js';
 import {issueMatchesText} from '../../lib/utils/text-match.js';
 import {commitTicketRefs} from '../../lib/utils/commit-ref.js';
 import {
+	boardOfIssue,
 	findBoard,
 	findIssue,
 	getResultValue,
@@ -322,6 +323,8 @@ export const App = () => {
 	// Tickets picked for a bulk action. The route still tracks the single ticket
 	// whose details are open, which is a different thing.
 	const [pickedIssueIds, setPickedIssueIds] = useState<string[]>([]);
+	// A pick made on the way to another board, kept past the switch that clears picks.
+	const pickOnArrival = useRef<{boardId: string; issueId: string} | null>(null);
 	const [boardMenuOpen, setBoardMenuOpen] = useState(false);
 	const [createIssueModal, setCreateIssueModal] = useState<{
 		swimlaneId: string;
@@ -1223,6 +1226,15 @@ export const App = () => {
 
 	const clearPicked = () => setPickedIssueIds([]);
 
+	// Picks the ticket as a plain click does, on the board it is being opened on.
+	const pickOnBoard = (nextIssueId: string, boardId: string | null) => {
+		if (boardId && boardId !== selectedBoardIdRef.current) {
+			pickOnArrival.current = {boardId, issueId: nextIssueId};
+			return;
+		}
+		setPickedIssueIds([nextIssueId]);
+	};
+
 	const [bulkTagName, setBulkTagName] = useState('');
 	const [bulkAssigneeName, setBulkAssigneeName] = useState('');
 
@@ -1304,10 +1316,16 @@ export const App = () => {
 			onOpen: (ref: string) => {
 				// By hand too: the ticket on the URL already changes nothing there.
 				goalPanel.close();
-				if (boardSlug) void navigate(`/board/${boardSlug}/issue/${ref}`);
+				const id = issueIdByRef.get(ref);
+				// On the board that holds it, so its card is there to move.
+				const board = id ? boardOfIssue(state?.boards ?? [], id) : null;
+				const slug = board?.ref ?? boardSlug;
+				if (!slug) return;
+				if (id) pickOnBoard(id, board?.id ?? null);
+				void navigate(`/board/${slug}/issue/${ref}`);
 			},
 		}),
-		[knownTicketRefs, boardSlug, navigate],
+		[knownTicketRefs, issueIdByRef, state?.boards, boardSlug, navigate],
 	);
 
 	// Opens a ticket at a named tab, on `board` if given (project-wide search),
@@ -1652,7 +1670,14 @@ export const App = () => {
 	// board's people on screen until the next open re-fetches.
 	useEffect(() => {
 		setContributors([]);
-		setPickedIssueIds([]);
+		const arrival = pickOnArrival.current;
+		pickOnArrival.current = null;
+		setPickedIssueIds(
+			arrival?.boardId === selectedBoardId &&
+				arrival.issueId === selectedIssue?.id
+				? [arrival.issueId]
+				: [],
+		);
 	}, [selectedBoardId]);
 
 	// A linked commit opens on its ticket's Code tab; an unlinked one in the bare panel.
@@ -2469,7 +2494,7 @@ export const App = () => {
 										saveNodeDescription({kind: 'goal', id: shownGoal.id}, text)
 									}
 									onOpenIssue={(id, boardRef) => {
-										setPickedIssueIds([id]);
+										pickOnBoard(id, findBoard(state, boardRef)?.id ?? null);
 										openIssueTab(id, 'overview', boardRef);
 									}}
 									previewFor={ticketPreviewFor}
