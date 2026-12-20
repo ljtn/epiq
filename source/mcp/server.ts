@@ -47,6 +47,7 @@ import {
 	deleteIssueComment,
 	editIssueComment,
 	deleteSwimlane,
+	deleteBoard,
 	editIssueDescription,
 	editIssueTitle,
 	editBoardTitle,
@@ -390,6 +391,19 @@ export const createMcpServer = () => {
 			}),
 		},
 		exclusiveTool(deleteSwimlane),
+	);
+
+	server.registerTool(
+		'epiq_board_delete',
+		{
+			description:
+				'Delete (archive) an empty Epiq board: refuses while it holds open tickets.',
+			inputSchema: z.object({
+				repoRoot: z.string().optional(),
+				boardId: z.string().min(1),
+			}),
+		},
+		exclusiveTool(deleteBoard),
 	);
 
 	server.registerTool(

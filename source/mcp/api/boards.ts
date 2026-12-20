@@ -10,7 +10,11 @@ import {
 	MovePosition,
 } from '../../lib/board/board-events.model.js';
 import {CLOSED_SWIMLANE_ID} from '../../lib/board/static-ids.js';
-import {isBoardNode, isSwimlaneNode} from '../../lib/model/context.model.js';
+import {
+	isBoardNode,
+	isSwimlaneNode,
+	isTicketNode,
+} from '../../lib/model/context.model.js';
 import {
 	failed,
 	isFail,
@@ -70,6 +74,10 @@ type MoveSwimlaneInput = ToolInput & {
 
 type DeleteSwimlaneInput = ToolInput & {
 	swimlaneId: string;
+};
+
+type DeleteBoardInput = ToolInput & {
+	boardId: string;
 };
 
 export const listBoards = async (input: ToolInput = {}) => {
@@ -403,7 +411,16 @@ export const deleteSwimlane = async (input: DeleteSwimlaneInput) => {
 	if (isFail(ready)) return ready;
 
 	const swimlaneResult = findWritableSwimlane(input.swimlaneId);
-	if (isFail(swimlaneResult)) return swimlaneResult;
+	if (isFail(swimlaneResult)) {
+		const target = ready.value.state.nodes[input.swimlaneId];
+		if (target && !target.isDeleted && isBoardNode(target)) {
+			return failed(
+				'Target must be a swimlane (for a board use epiq_board_delete)',
+			);
+		}
+
+		return swimlaneResult;
+	}
 
 	const event = {
 		id: ulid(),
@@ -423,5 +440,65 @@ export const deleteSwimlane = async (input: DeleteSwimlaneInput) => {
 	return succeeded('Deleted swimlane', {
 		id: input.swimlaneId,
 		ref: nodeRef(input.swimlaneId),
+	});
+};
+
+export const deleteBoard = async (input: DeleteBoardInput) => {
+	const ready = await bootedWithActorAndState(input.repoRoot);
+	if (isFail(ready)) return ready;
+
+	const boardResult = findWritableBoard(input.boardId);
+	if (isFail(boardResult)) return boardResult;
+
+	// A board is readonly only when it is the Closed one, so the scrub guard
+	// is this function's, as it is for creating or renaming one.
+	if (getTimeTravelStatus().mode !== 'live') {
+		return failed('Cannot delete a board while time travelling');
+	}
+
+	// delete.node tombstones every descendant, so a ticket still in one of the
+	// board's lanes would vanish with it. Only the current lane counts: a ticket
+	// sits on one board at a time, and boardIds (every board it was ever on)
+	// is history. Closed tickets live in the Closed lane, not on this board.
+	const {nodes} = ready.value.state;
+	const laneIds = new Set(
+		Object.values(nodes)
+			.filter(
+				n =>
+					isSwimlaneNode(n) && !n.isDeleted && n.parentNodeId === input.boardId,
+			)
+			.map(n => n.id),
+	);
+	const openTickets = Object.values(nodes).filter(
+		n =>
+			isTicketNode(n) &&
+			!n.isDeleted &&
+			n.parentNodeId !== null &&
+			laneIds.has(n.parentNodeId),
+	).length;
+	if (openTickets > 0) {
+		return failed(
+			`Board has ${openTickets} open ticket(s); close or move them first`,
+		);
+	}
+
+	const event = {
+		id: ulid(),
+		...actorOf(ready.value.actor),
+		action: 'delete.node',
+		payload: {
+			id: input.boardId,
+		},
+	} satisfies AppEvent<'delete.node'>;
+
+	const results = materializeAndPersistAll(
+		[event],
+		ready.value.boot.stateBranchRoot,
+	);
+	if (isFail(results)) return failed(results.message);
+
+	return succeeded('Deleted board', {
+		id: input.boardId,
+		ref: nodeRef(input.boardId),
 	});
 };
