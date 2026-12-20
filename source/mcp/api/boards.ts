@@ -450,16 +450,13 @@ export const deleteBoard = async (input: DeleteBoardInput) => {
 	const boardResult = findWritableBoard(input.boardId);
 	if (isFail(boardResult)) return boardResult;
 
-	// A board is readonly only when it is the Closed one, so the scrub guard
-	// is this function's, as it is for creating or renaming one.
+	// Boards carry no forced readonly, so the scrub guard is this function's.
 	if (getTimeTravelStatus().mode !== 'live') {
 		return failed('Cannot delete a board while time travelling');
 	}
 
-	// delete.node tombstones every descendant, so a ticket still in one of the
-	// board's lanes would vanish with it. Only the current lane counts: a ticket
-	// sits on one board at a time, and boardIds (every board it was ever on)
-	// is history. Closed tickets live in the Closed lane, not on this board.
+	// delete.node takes descendants with it. Only a ticket's current lane
+	// counts: boardIds is history, and closed tickets sit in the Closed lane.
 	const {nodes} = ready.value.state;
 	const laneIds = new Set(
 		Object.values(nodes)

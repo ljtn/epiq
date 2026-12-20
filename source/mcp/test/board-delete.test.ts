@@ -16,9 +16,7 @@ import {
 } from '../epiq-api.js';
 import {setupRepo, useTempHome} from '../../test/helpers/git-repo.js';
 
-// epiq_board_delete against a real repository: delete.node tombstones every
-// descendant, so what is pinned is that a board goes away only once no open
-// ticket would go with it.
+// A board goes away only once no open ticket would go with it.
 
 useTempHome();
 
