@@ -1,10 +1,10 @@
-# Epiq - issue tracking as code
+# Epiq — issue tracking as code
 
-Epiq is a self-hosted issue tracker persisting state as an immutable event log in your repository, versioned and synchronized via Git.
+Workflow memory & agent coordination inside your repository. For agentic teams, built on Git.
 
-Epiq offers issue tracking as an integrated part of the development environment with workflow replay, inline code-diffs, filtering, and a tight code integration.
+Epiq is a Git-native issue tracker for teams and agents. Local-first, in the terminal or the browser. Replay the board to see who did what, and when. No account, no server: all you need is Git.
 
-**[Docs, blog, etc. →](https://ljtn.github.io/epiq/)**
+**[Docs, blog, etc. →](https://epiq.sh)**
 
 ![The Epiq GUI: the event log, the board and a ticket's code diff, under the time travel timeline](https://raw.githubusercontent.com/ljtn/epiq/main/source/assets/time-travel.jpeg)
 
