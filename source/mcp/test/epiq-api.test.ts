@@ -1125,6 +1125,21 @@ describe('mcp tools', () => {
 		}
 	});
 
+	it('points at epiq_board_delete when deleting a board as a swimlane', async () => {
+		const result = await tools.deleteSwimlane({
+			repoRoot: '/repo',
+			swimlaneId: 'board-2',
+		});
+
+		expect(isFail(result)).toBe(true);
+		if (isFail(result)) {
+			expect(result.message).toBe(
+				'Target must be a swimlane (for a board use epiq_board_delete)',
+			);
+		}
+		expect(persistModule.materializeAndPersistAll).not.toHaveBeenCalled();
+	});
+
 	it('lists issues', async () => {
 		const result = await tools.listIssues({
 			repoRoot: '/repo',

@@ -25,6 +25,7 @@ export {
 	editSwimlaneTitle,
 	moveSwimlane,
 	deleteSwimlane,
+	deleteBoard,
 } from './api/boards.js';
 export {
 	editBoardDescription,

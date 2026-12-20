@@ -27,6 +27,7 @@ vi.mock('../mcp/epiq-api.js', () => ({
 	deleteIssueComment: vi.fn(),
 	editIssueComment: vi.fn(),
 	deleteSwimlane: vi.fn(),
+	deleteBoard: vi.fn(),
 	editIssueDescription: vi.fn(),
 	editIssueTitle: vi.fn(),
 	editSwimlaneTitle: vi.fn(),
