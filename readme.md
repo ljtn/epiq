@@ -10,7 +10,7 @@ Epiq is a Git-native issue tracker for teams and agents. Local-first, in the ter
 
 ## Audit the workflow
 
-Because state is an event log, you can replay the board to find out what happened when, who made the changes, and what what lead up to it.
+Because state is an event log, you can replay the board to find out what happened when, who made the changes, and what led up to it.
 
 ## Code, linked to tickets
 
@@ -33,13 +33,13 @@ Epiq originated from the command line and offers a first-class terminal experien
 
 ## What Epiq brings
 
-Fundamental design choices gives a system with:
+These design choices give a system with:
 
 - **Repo-native** — issues live where the code lives, simplifying sandboxed setups
-- **Workflow replay**, - inspect what happened while you were away
+- **Workflow replay** — inspect what happened while you were away
 - **Simple setup** — no accounts, SaaS, or external services required
 - **Offline-friendly** — works anywhere, with eventual consistency
-- **Fast** — local first edits are instant
+- **Fast** — local-first edits are instant
 - **Portable** — runs on your local machine, on a remote Linux server or your grandma’s connected toaster
 - **Command driven** — scriptable and automation-friendly, ready for the agentic era
 
