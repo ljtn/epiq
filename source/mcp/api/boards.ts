@@ -9,6 +9,7 @@ import {
 	AppEvent,
 	MovePosition,
 } from '../../lib/board/board-events.model.js';
+import {AppState} from '../../lib/model/app-state.model.js';
 import {CLOSED_SWIMLANE_ID} from '../../lib/board/static-ids.js';
 import {
 	isBoardNode,
@@ -406,6 +407,20 @@ export const moveSwimlane = async (
 	});
 };
 
+// Live tickets whose current lane is one of laneIds: what a delete.node on
+// those lanes (or their board) would take with it.
+const openTicketsIn = (
+	nodes: AppState['nodes'],
+	laneIds: ReadonlySet<string>,
+): number =>
+	Object.values(nodes).filter(
+		n =>
+			isTicketNode(n) &&
+			!n.isDeleted &&
+			n.parentNodeId !== null &&
+			laneIds.has(n.parentNodeId),
+	).length;
+
 export const deleteSwimlane = async (input: DeleteSwimlaneInput) => {
 	const ready = await bootedWithActorAndState(input.repoRoot);
 	if (isFail(ready)) return ready;
@@ -420,6 +435,18 @@ export const deleteSwimlane = async (input: DeleteSwimlaneInput) => {
 		}
 
 		return swimlaneResult;
+	}
+
+	// delete.node tombstones every descendant: refuse rather than drop the
+	// lane's open tickets with it (closed ones sit in the Closed lane).
+	const openTickets = openTicketsIn(
+		ready.value.state.nodes,
+		new Set([input.swimlaneId]),
+	);
+	if (openTickets > 0) {
+		return failed(
+			`Swimlane has ${openTickets} open ticket(s); close or move them first`,
+		);
 	}
 
 	const event = {
@@ -466,13 +493,7 @@ export const deleteBoard = async (input: DeleteBoardInput) => {
 			)
 			.map(n => n.id),
 	);
-	const openTickets = Object.values(nodes).filter(
-		n =>
-			isTicketNode(n) &&
-			!n.isDeleted &&
-			n.parentNodeId !== null &&
-			laneIds.has(n.parentNodeId),
-	).length;
+	const openTickets = openTicketsIn(nodes, laneIds);
 	if (openTickets > 0) {
 		return failed(
 			`Board has ${openTickets} open ticket(s); close or move them first`,
