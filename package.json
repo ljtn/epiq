@@ -3,7 +3,12 @@
 	"version": "1.19.4",
 	"license": "MIT",
 	"type": "module",
-	"description": "EPIQ - ergonomic, distributed CLI-first issue tracker TUI ready for the agentic era",
+	"description": "Issue tracker for teams and agents, built on Git. Local-first, in the terminal or the browser. Replay the board to see who did what, and when.",
+	"homepage": "https://epiq.sh",
+	"repository": {
+		"type": "git",
+		"url": "git+https://github.com/ljtn/epiq.git"
+	},
 	"keywords": [
 		"issue-tracker",
 		"task-manager",
