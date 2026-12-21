@@ -40,7 +40,7 @@ In practice we can create this additional control plane with a repo-native issue
 
 Information sandboxing is a best effort, but given the risk of camouflaged ideas compounding and poisoning the context over time, we can either try to save our young agents' minds via counter-information, or just replace them altogether by resetting the context frequently.
 
-In my setup I have a deterministic dispatcher spawning an agent per task with the minimum required background information, per swimlane. Something like a planner with read access, an implementer with write access and a reviewer with read access (the full setup, with all the security considerations going into it, is an article for another day). While cross-agent collaboration happens via ticket comments, each new agent is a fresh seed, with a default bias, and the risk of context corruption is confined to that single ticket.
+In my setup a deterministic dispatcher spawns a new agent for every step of every ticket, with only the background that step needs. A ticket that moves from "Plan" to "Implement" to "Review" is handled by three agents: a planner with read access, an implementer with write access and a reviewer with read access. Each one starts from a clean context and has never seen another ticket (the full setup, and the security thinking behind it, is an article for another day). The agents collaborate through ticket comments, but each one is a fresh seed with a default bias, so any context corruption stays confined to that one ticket.
 
 Fresh seeds are safer and cheaper than battling bad ideas with counter-arguments.
 
