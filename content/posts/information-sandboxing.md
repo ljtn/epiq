@@ -45,7 +45,7 @@ In my setup, a deterministic dispatcher spawns a new agent every time a ticket c
 Fresh seeds are safer and cheaper than battling bad ideas with counter-arguments.
 
 ## Protecting minds with strategy and tooling
-We cannot entirely prevent information pollution, but we can reduce the risk with a combination of [access sandboxing](./repo-native-tooling-for-sandboxes), information sandboxing and fresh agent sessions. And should a session start to spiral, the right tooling lets us replay it and trace where it went wrong. Above all, we need to make information hygiene a practice.
+We cannot entirely prevent information pollution, but we can reduce the risk with a combination of [access sandboxing](./repo-native-tooling-for-sandboxes), information sandboxing and fresh agent sessions. And should a session start to spiral, the right tooling lets us replay it and trace where it went wrong. Above all, though, we need to make information hygiene a habit.
 
 The battle for our agents' minds is on.
 
