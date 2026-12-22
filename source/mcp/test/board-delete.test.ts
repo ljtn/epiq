@@ -11,7 +11,10 @@ import {
 	createIssue,
 	createSwimlane,
 	deleteBoard,
+	deleteSwimlane,
 	listBoards,
+	listIssues,
+	listSwimlanes,
 	moveIssue,
 } from '../epiq-api.js';
 import {setupRepo, useTempHome} from '../../test/helpers/git-repo.js';
@@ -106,5 +109,58 @@ describe('deleteBoard', () => {
 
 		expect(isFail(result)).toBe(true);
 		if (isFail(result)) expect(result.message).toBe('Target must be a board');
+	});
+});
+
+describe('deleteSwimlane', () => {
+	const laneIds = async (repoRoot: string, boardId: string) =>
+		unwrap(await listSwimlanes({repoRoot, boardId})).map(l => l.id);
+	const issueIds = async (repoRoot: string) =>
+		unwrap(await listIssues({repoRoot, includeClosed: true})).map(i => i.id);
+
+	it('refuses a lane that holds an open ticket, and the ticket survives', async () => {
+		const {repoRoot, board, lane} = await seedBoardWithLane();
+		const open = unwrap(
+			await createIssue({repoRoot, title: 'Open', parentId: lane.id}),
+		);
+
+		const result = await deleteSwimlane({repoRoot, swimlaneId: lane.id});
+
+		expect(isFail(result)).toBe(true);
+		if (isFail(result)) {
+			expect(result.message).toBe(
+				'Swimlane has 1 open ticket(s); close or move them first',
+			);
+		}
+		expect(await laneIds(repoRoot, board.id)).toContain(lane.id);
+		expect(await issueIds(repoRoot)).toContain(open.id);
+	});
+
+	it('deletes an empty lane, or one whose tickets were closed or moved away', async () => {
+		const {repoRoot, board, lane} = await seedBoardWithLane();
+		const empty = unwrap(
+			await createSwimlane({repoRoot, title: 'Empty', boardId: board.id}),
+		);
+		const closed = unwrap(
+			await createIssue({repoRoot, title: 'Done', parentId: lane.id}),
+		);
+		unwrap(await closeIssue({repoRoot, issueId: closed.id}));
+		const moved = unwrap(
+			await createIssue({repoRoot, title: 'Elsewhere', parentId: lane.id}),
+		);
+		const other = unwrap(
+			await createSwimlane({repoRoot, title: 'Other', boardId: board.id}),
+		);
+		unwrap(await moveIssue({repoRoot, issueId: moved.id, parentId: other.id}));
+
+		unwrap(await deleteSwimlane({repoRoot, swimlaneId: empty.id}));
+		unwrap(await deleteSwimlane({repoRoot, swimlaneId: lane.id}));
+
+		const lanes = await laneIds(repoRoot, board.id);
+		expect(lanes).not.toContain(empty.id);
+		expect(lanes).not.toContain(lane.id);
+		expect(await issueIds(repoRoot)).toEqual(
+			expect.arrayContaining([closed.id, moved.id]),
+		);
 	});
 });

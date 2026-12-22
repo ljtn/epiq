@@ -1,6 +1,7 @@
 import {describe, expect, it, vi} from 'vitest';
 import {createDefaultEvents} from '../lib/board/board-boot.js';
 import {AppEvent} from '../lib/board/board-events.model.js';
+import {ulid} from '../lib/event/ulid.js';
 import {
 	materializeAll,
 	materializeAndPersistAll,
@@ -21,7 +22,6 @@ import {
 	createBoard,
 	createSwimlane,
 	moveIssue,
-	deleteSwimlane,
 	listGoals,
 	editGoalDescription,
 	editSwimlaneDescription,
@@ -546,7 +546,7 @@ describe('a goal across boards', () => {
 	});
 
 	it('drops the tickets of a deleted lane from its count', async () => {
-		const {repoRoot, boardId, file} = await seed();
+		const {repoRoot, branchRoot, actor, boardId, file} = await seed();
 		const lane = unwrap(
 			await createSwimlane({repoRoot, boardId, title: 'Doomed'}),
 		);
@@ -557,7 +557,21 @@ describe('a goal across boards', () => {
 		unwrap(await createGoal({repoRoot, name: 'Survivor', issueId: gone}));
 		unwrap(await setIssueGoal({repoRoot, issueId: kept, goal: 'Survivor'}));
 
-		unwrap(await deleteSwimlane({repoRoot, swimlaneId: lane.id}));
+		// epiq_swimlane_delete refuses a lane with open tickets; the TUI delete
+		// does not, so write its delete.node directly.
+		unwrap(
+			materializeAndPersistAll(
+				[
+					{
+						id: ulid(),
+						...actor,
+						action: 'delete.node',
+						payload: {id: lane.id},
+					} as AppEvent,
+				],
+				branchRoot,
+			),
+		);
 
 		expect(goalsOf(boardId)).toMatchObject([{total: 1, members: [{id: kept}]}]);
 	});
